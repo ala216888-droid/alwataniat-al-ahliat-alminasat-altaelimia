@@ -480,6 +480,8 @@ const ITEMS = {
   wataniya_exam_attempts_v1: { sid: ['sid'], read: ALL, write: ['staff', 'teacher', 'student'] },
   wataniya_curriculum_books: { read: ALL, write: ['staff', 'teacher'] },
   wataniya_student_stars_v1: { map: true, read: ALL, write: ['staff', 'teacher', 'student'] },
+  wataniya_live_classes_v1: { read: ALL, write: ['staff', 'teacher'] },
+  wataniya_live_joins_v1: { sid: ['sid'], read: ['staff', 'teacher', 'student'], write: ['staff', 'teacher', 'student'] },
   wataniya_student_activity_v1: { map: true, read: ['staff', 'teacher', 'parent', 'student'], write: ['staff', 'teacher', 'student', 'parent'] },
 };
 const MAX_ITEM_BYTES = 1900000;
@@ -567,6 +569,7 @@ async function itemsPost(req, env) {
     if (a.kind === 'teacher' && sc.grades.length) {
       const ids = (await env.DB.prepare('SELECT id FROM students WHERE grade IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(sc.grades)).all()).results || [];
       ids.forEach(x => allowed.add('s:' + x.id));
+      sc.grades.forEach(g => { allowed.add('r:students:' + g); allowed.add('r:parents:' + g); });
     }
     if (a.kind === 'parent' || a.kind === 'student') {
       // الطالب وولي الأمر يكتبون فقط ما يخص الطالب نفسه

@@ -1800,10 +1800,10 @@ body.has-role:not(.role-admin) #home>.hs-contact,body.has-role:not(.role-admin) 
  const SESS=['wataniya_student_session_v1','wataniya_parent_session_v1','wataniya_exam_session_v1'];
  const ALL=null;
  const ALLOWED={
-  student:['home','about','recordings','lessons','my-exams','homework','inbox','weekly','certificates','activities','calendar','notifications','media','students','resources'],
-  teacher:['home','about','attendance','grading','homework','inbox','exams','recordings','lessons','weekly','teachers','resources','activities','calendar','notifications','media','support','certificates'],
+  student:['home','about','recordings','lessons','my-exams','homework','live','inbox','weekly','certificates','activities','calendar','notifications','media','students','resources'],
+  teacher:['home','about','attendance','grading','homework','live','inbox','exams','recordings','lessons','weekly','teachers','resources','activities','calendar','notifications','media','support','certificates'],
   parent:['home','about','parents','homework','inbox','weekly','certificates','calendar','notifications','media'],
-  admin:['home','about','class-monitor','att-review','social-cases','messages','student-profiles','access-control','staff-roles','students-admin','stages','teachers','lessons','recordings','weekly','exams','certificates','resources','activities','calendar','notifications','media','support','admin-access'],guest:ALL};
+  admin:['home','about','class-monitor','att-review','social-cases','messages','live','student-profiles','access-control','staff-roles','students-admin','stages','teachers','lessons','recordings','weekly','exams','certificates','resources','activities','calendar','notifications','media','support','admin-access'],guest:ALL};
  const TEACHER_TABS=['sup-videos','sup-curricula','sup-exams','sup-results','sup-records','sup-resources','sup-activities'];
  const LABEL={student:'طالب',teacher:'معلم',parent:'ولي أمر',admin:'الإدارة',guest:'زائر'};
  function role(){const e=readJsonLocal(examSessionKey,null);if(e&&['principal','financial','finance','tech_deputy','student_affairs','supervisor','social_worker','floor_supervisor'].includes(e.role))return 'admin';if(e&&e.role==='teacher')return 'teacher';if(readJsonLocal('wataniya_parent_session_v1',null))return 'parent';if(readJsonLocal(studentSessionKey,null))return 'student';return 'guest'}
@@ -4135,11 +4135,103 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  const _sp=window.showSupportPanel;if(_sp)window.showSupportPanel=function(id){const r=_sp.apply(this,arguments);if(id==='sup-schedule')setTimeout(panel,0);return r};
 })();
 </script>
+<style id="v86-styles">
+#live .lv-grid{display:grid;gap:12px}
+.lv-card{background:#fff;border:1.5px solid #EADCEC;border-radius:18px;padding:14px;display:grid;gap:8px}
+.lv-card.on{border-color:#E58A23;background:linear-gradient(135deg,#FFF8EE,#fff)}
+.lv-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start}
+.lv-top b{font-size:16px;color:#2A2233}.lv-top small{display:block;color:#6b5f78;font-weight:700;font-size:12.5px;margin-top:3px}
+.lv-badge{border-radius:20px;padding:4px 11px;font-weight:800;font-size:12px;background:#F5EAF6;color:#84298A;white-space:nowrap}
+.lv-badge.live{background:#E58A23;color:#fff;animation:lvp 1.6s infinite}.lv-badge.end{background:#eee;color:#666}
+@keyframes lvp{0%,100%{box-shadow:0 0 0 0 #e58a2355}50%{box-shadow:0 0 0 8px #e58a2300}}
+.lv-act{display:flex;gap:8px;flex-wrap:wrap}
+.lv-act button,.lv-act a{border:0;border-radius:12px;padding:9px 14px;font:800 13.5px Tajawal,sans-serif;cursor:pointer;text-decoration:none;background:#F5EAF6;color:#84298A}
+.lv-act .go{background:#84298A;color:#fff}.lv-act .join{background:#E58A23;color:#fff;font-size:15px;padding:11px 20px}.lv-act .stop{background:#fdeaea;color:#B3141C}
+.lv-form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.lv-form label{display:grid;gap:5px;font-weight:800;font-size:13px;color:#4a3f57}
+.lv-form input,.lv-form select{border:1.5px solid #E3CFE6;border-radius:12px;padding:10px;font:600 14px Tajawal,sans-serif;background:#fff}
+.lv-seg{display:flex;gap:6px;flex-wrap:wrap}.lv-seg button{border:1.5px solid #E9DFEE;background:#fff;border-radius:30px;padding:7px 14px;font-weight:800;font-size:13px;color:#5A1C5E;cursor:pointer}.lv-seg button.on{background:#84298A;border-color:#84298A;color:#fff}
+.lv-att{display:flex;flex-wrap:wrap;gap:6px}.lv-att span{background:#E7F7EE;color:#137A3E;border-radius:20px;padding:3px 10px;font-size:12.5px;font-weight:800}
+.lv-empty{text-align:center;color:#6b5f78;font-weight:700;padding:20px;background:#FBF6FB;border-radius:16px}
+.lv-tip{background:#FBF6FB;border-radius:12px;padding:9px 12px;font-size:12.5px;font-weight:700;color:#6b5f78;line-height:1.8}
+</style>
+<script id="v86-script">
+(function(){
+ const LK='wataniya_live_classes_v1',JK='wataniya_live_joins_v1',MK='wataniya_messages_v1',$=id=>document.getElementById(id);
+ const J=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(_){return d}},W=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+ const role=()=>{try{return currentRole()}catch(_){return 'guest'}};
+ const ses=()=>J('wataniya_exam_session_v1',{})||{},stu=()=>J('wataniya_student_session_v1',{})||{};
+ const split=v=>String(v||'').split(/[,،]/).map(x=>x.trim()).filter(Boolean);
+ const fmt=iso=>{try{const d=new Date(iso);return d.toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long'})+' — '+d.toLocaleTimeString('ar',{hour:'numeric',minute:'2-digit'})}catch(_){return iso}};
+ function state(c){if(c.status==='ended')return 'end';const t=Date.parse(c.start||c.at||0),n=Date.now();if(n>=t-10*60e3&&n<t+3*3600e3)return 'live';if(n>=t+3*3600e3)return 'end';return 'soon'}
+ const LBL={live:'مباشر الآن',soon:'مجدولة',end:'انتهت'};
+ function joinUrl(c,name){let u=c.url||'';if(/meet\.jit\.si/.test(u)&&name)u=u.split('#')[0]+'#userInfo.displayName=%22'+encodeURIComponent(name)+'%22';return u}
+ // إضافة الصفحة والقائمة
+ function ensure(){if($('live'))return;const home=$('home');if(!home)return;const sec=document.createElement('section');sec.className='view';sec.id='live';
+  sec.innerHTML='<div class="page-head"><h1>الفصل الافتراضي</h1><span class="eyebrow">حصص مباشرة بالصوت والصورة مع السبورة ومشاركة الشاشة والدردشة</span></div><div id="lv-body"></div>';home.parentElement.appendChild(sec);
+  const after=['homework','inbox','lessons','recordings'].map(v=>document.querySelector('.sidebar .nav[data-view="'+v+'"]')).find(Boolean);
+  if(after&&!document.querySelector('.sidebar .nav[data-view="live"]')){const b=document.createElement('button');b.className='nav';b.dataset.view='live';b.innerHTML='<span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></span>الفصل الافتراضي';b.addEventListener('click',()=>{show('live');try{closeDrawer()}catch(_){}});after.after(b)}
+  try{const R=window.STAFF_ROLES||{};['tech_deputy','supervisor','floor_supervisor'].forEach(k=>{if(R[k]&&Array.isArray(R[k].pages)&&!R[k].pages.includes('live'))R[k].pages.push('live')})}catch(_){}
+  try{applyRole()}catch(_){}}
+ let mode='jitsi',when='now',openAtt='';
+ function render(){const box=$('lv-body');if(!box)return;const r=role(),all=J(LK,[]).slice().sort((a,b)=>String(b.start).localeCompare(a.start)),joins=J(JK,[]);
+  const att=id=>joins.filter(j=>j.classId===id);
+  const card=(c,opt)=>{const st=state(c),n=att(c.id).length;return `<div class="lv-card ${st==='live'?'on':''}"><div class="lv-top"><div><b>${esc(c.subject||'')}${c.title?' — '+esc(c.title):''}</b><small>الصف ${esc(c.grade)} · ${esc(c.teacher||'')} · ${fmt(c.start)}</small></div><span class="lv-badge ${st}">${LBL[st]}</span></div>
+   <div class="lv-act">${opt.student?(st==='end'?'':`<button type="button" class="join" data-lvjoin="${c.id}">${st==='live'?'▶ انضم الآن':'تذكير: تبدأ '+fmt(c.start)}</button>`):''}
+   ${opt.teacher&&st!=='end'?`<button type="button" class="go" data-lvopen="${c.id}">دخول الحصة</button><button type="button" class="stop" data-lvend="${c.id}">إنهاء الحصة</button>`:''}
+   ${opt.teacher||opt.admin?`<button type="button" data-lvatt="${c.id}">الحضور (${n})</button>`:''}</div>
+   ${openAtt===c.id?`<div class="lv-att">${att(c.id).map(j=>`<span>${esc(j.name)}</span>`).join('')||'<small class="muted-note">لم ينضم أحد بعد.</small>'}</div>`:''}</div>`};
+  if(r==='teacher'){const s=ses(),gs=split(s.grades),subs=split(s.subject);const mine=all.filter(c=>c.teacherContact===s.contact);
+   box.innerHTML=`<div class="panel"><h3>ابدأ حصة مباشرة</h3><div class="lv-form">
+    <label>الصف<select id="lv-g">${(gs.length?gs:(typeof allGrades!=='undefined'?allGrades:[])).map(g=>`<option>${esc(g)}</option>`).join('')}</select></label>
+    <label>المادة<input id="lv-s" value="${esc(subs[0]||'')}" list="lv-sl"><datalist id="lv-sl">${subs.map(x=>`<option>${esc(x)}</option>`).join('')}</datalist></label>
+    <label>عنوان الدرس (اختياري)<input id="lv-t" placeholder="مثال: مراجعة الكسور العشرية"></label></div>
+    <p style="margin:12px 0 6px;font-weight:800;color:#4a3f57">طريقة الحصة</p><div class="lv-seg" id="lv-mode"><button type="button" data-m="jitsi" class="${mode==='jitsi'?'on':''}">رابط تلقائي (Jitsi)</button><button type="button" data-m="link" class="${mode==='link'?'on':''}">رابط Google Meet أو Zoom</button></div>
+    ${mode==='link'?'<div class="lv-form" style="margin-top:8px"><label>رابط الحصة<input id="lv-u" dir="ltr" placeholder="https://meet.google.com/..."></label></div>':''}
+    <p style="margin:12px 0 6px;font-weight:800;color:#4a3f57">الموعد</p><div class="lv-seg" id="lv-when"><button type="button" data-w="now" class="${when==='now'?'on':''}">الآن</button><button type="button" data-w="later" class="${when==='later'?'on':''}">جدولة لوقت لاحق</button></div>
+    ${when==='later'?'<div class="lv-form" style="margin-top:8px"><label>التاريخ والوقت<input type="datetime-local" id="lv-d"></label></div>':''}
+    <div class="lv-act" style="margin-top:14px"><button type="button" class="go" id="lv-start">${when==='now'?'▶ بدء الحصة الآن':'جدولة الحصة'}</button></div>
+    <div class="lv-tip" style="margin-top:12px">يصل للطلاب إشعار على جوالاتهم، وينضمون من صفحة «الفصل الافتراضي». داخل الحصة: كاميرا ومايك، مشاركة الشاشة، سبورة، دردشة، ورفع اليد.<br>مع الرابط التلقائي: في أول مرة يطلب منك موقع Jitsi تسجيل الدخول بحساب Google لتكون مشرف الحصة.</div></div>
+    <div class="panel"><h3>حصصي</h3><div class="lv-grid">${mine.length?mine.slice(0,20).map(c=>card(c,{teacher:true})).join(''):'<div class="lv-empty">لم تبدأ أي حصة مباشرة بعد.</div>'}</div></div>`;return}
+  if(r==='student'){const st=stu();const g=st.grade||((J('wataniya_students_v1',[]).find(x=>String(x.id)===String(st.id))||{}).grade);
+   const list=all.filter(c=>c.grade===g);const live=list.filter(c=>state(c)==='live'),soon=list.filter(c=>state(c)==='soon'),end=list.filter(c=>state(c)==='end').slice(0,5);
+   box.innerHTML=`${live.length?`<div class="panel"><h3>🔴 حصص مباشرة الآن</h3><div class="lv-grid">${live.map(c=>card(c,{student:true})).join('')}</div></div>`:'<div class="lv-empty">لا توجد حصة مباشرة الآن. ستصلك رسالة عندما يبدأ معلمك الحصة.</div>'}
+    ${soon.length?`<div class="panel"><h3>الحصص القادمة</h3><div class="lv-grid">${soon.map(c=>card(c,{student:true})).join('')}</div></div>`:''}
+    ${end.length?`<div class="panel"><h3>حصص سابقة</h3><div class="lv-grid">${end.map(c=>card(c,{student:true})).join('')}</div></div>`:''}`;return}
+  // الإدارة
+  box.innerHTML=`<div class="panel"><h3>الحصص المباشرة</h3><div class="lv-grid">${all.length?all.slice(0,40).map(c=>card(c,{admin:true})).join(''):'<div class="lv-empty">لم يبدأ أي معلم حصة مباشرة بعد.</div>'}</div></div>`}
+ function msg(m){const a=J(MK,[]);a.push(Object.assign({id:uid(),at:new Date().toISOString(),from:ses().name||'',fromRole:'معلم',sid:'',teacher:''},m));W(MK,a)}
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-m],[data-w],#lv-start,[data-lvjoin],[data-lvopen],[data-lvend],[data-lvatt]');if(!t||!t.closest('#live'))return;
+  if(t.dataset.m){mode=t.dataset.m;render();return}if(t.dataset.w){when=t.dataset.w;render();return}
+  if(t.dataset.lvatt){openAtt=openAtt===t.dataset.lvatt?'':t.dataset.lvatt;render();return}
+  const all=J(LK,[]);
+  if(t.id==='lv-start'){const s=ses(),g=$('lv-g').value,sub=$('lv-s').value.trim(),ti=$('lv-t').value.trim();if(!g||!sub){alert('اختر الصف واكتب المادة.');return}
+   let url='';if(mode==='link'){url=($('lv-u')?.value||'').trim();if(!/^https?:\/\//.test(url)){alert('الصق رابط الحصة (يبدأ بـ https://).');return}}else url='https://meet.jit.si/WataniyaSchool-'+uid()+uid();
+   let start=new Date().toISOString();if(when==='later'){const v=$('lv-d')?.value;if(!v){alert('حدد التاريخ والوقت.');return}start=new Date(v).toISOString()}
+   const c={id:'lv'+uid(),grade:g,subject:sub,title:ti,teacher:s.name||'',teacherContact:s.contact||'',url,start,status:when==='now'?'live':'scheduled',at:new Date().toISOString()};
+   let w=null;if(when==='now')w=window.open(joinUrl(c,s.name),'_blank');
+   all.push(c);W(LK,all);
+   msg({to:'students',grade:g,kind:'live',title:(when==='now'?'حصة مباشرة الآن: ':'حصة مباشرة قادمة: ')+sub,body:(when==='now'?`بدأ ${s.name||'معلمك'} حصة مباشرة في ${sub}. ادخل المنصة ← «الفصل الافتراضي» ← انضم الآن.`:`حصة مباشرة في ${sub} مع ${s.name||'معلمك'} يوم ${fmt(start)}.`)});
+   if(when==='now'&&!w)alert('تم إنشاء الحصة. اضغط «دخول الحصة» لفتحها.');render();return}
+  const id=t.dataset.lvjoin||t.dataset.lvopen||t.dataset.lvend,c=all.find(x=>x.id===id);if(!c)return;
+  if(t.dataset.lvend){if(!confirm('إنهاء الحصة؟ لن يتمكن الطلاب من الانضمام بعدها.'))return;c.status='ended';c.endedAt=new Date().toISOString();W(LK,all);render();return}
+  if(t.dataset.lvopen){window.open(joinUrl(c,ses().name),'_blank');return}
+  if(t.dataset.lvjoin){if(state(c)!=='live'){alert('تبدأ الحصة '+fmt(c.start)+'. ستصلك رسالة عند بدايتها.');return}const st=stu();window.open(joinUrl(c,st.name),'_blank');
+   const j=J(JK,[]);if(!j.some(x=>x.classId===c.id&&String(x.sid)===String(st.id))){j.push({id:c.id+'_'+st.id,classId:c.id,sid:st.id,name:st.name,grade:c.grade,at:new Date().toISOString()});W(JK,j)}}});
+ const _p=window.paintPage;window.paintPage=function(id){_p.apply(this,arguments);if(id==='live')setTimeout(render,0)};
+ function navFix(){ensure();if(!document.querySelector('.sidebar .nav[data-view="live"]')){const after=['homework','inbox','lessons','recordings'].map(v=>document.querySelector('.sidebar .nav[data-view="'+v+'"]')).find(Boolean);if(after){const b=document.createElement('button');b.className='nav';b.dataset.view='live';b.innerHTML='<span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></span>الفصل الافتراضي';b.addEventListener('click',()=>{show('live');try{closeDrawer()}catch(_){}});after.after(b);try{applyRole()}catch(_){}}}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',navFix);else navFix();
+ setTimeout(navFix,800);setTimeout(navFix,2500);setInterval(navFix,5000);
+ let lastR='';setInterval(()=>{const r=role();if(r!==lastR){lastR=r;if(document.querySelector('#live.active'))render()}},1000);
+ setInterval(()=>{if(document.querySelector('#live.active')&&!/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName||''))render()},60000);
+})();
+</script>
 <script id="cloud-script">
 /* ===== الربط بالسيرفر (Cloudflare D1) — المرحلة 1 =====
    يعمل فقط عند فتح المنصة من رابطها على الإنترنت. عند فتح الملف من الجهاز تبقى المنصة كما هي. */
 (function(){
- const HOSTS=/\.workers\.dev$|\.pages\.dev$/;
+ const HOSTS=/\.workers\.dev$|\.pages\.dev$|(^|\.)watan\.pro$/;
  let force=null;try{force=localStorage.getItem('wataniya_force_cloud')}catch(_){}
  const CLOUD=/^https?:$/.test(location.protocol)&&(HOSTS.test(location.hostname)||(window.WATANIYA_CLOUD_HOSTS||[]).includes(location.hostname)||force==='1');
  if(!CLOUD)return;
@@ -4203,7 +4295,7 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
 
  /* ---------- المزامنة عند الحفظ ---------- */
  /* بيانات المرحلة 2: تُحفظ في الذاكرة + IndexedDB بدل localStorage (حجمها كبير) وتُزامن مع السيرفر */
- const IK=['wataniya_published_results','wataniya_student_records_v1','wataniya_class_log_v1','wataniya_exam_archive_v1','wataniya_att_batches_v1','wataniya_homework_v1','wataniya_hw_subs_v1','wataniya_messages_v1','wataniya_social_cases_v1','wataniya_exam_attempts_v1','wataniya_curriculum_books','wataniya_student_stars_v1','wataniya_student_activity_v1'];
+ const IK=['wataniya_published_results','wataniya_student_records_v1','wataniya_class_log_v1','wataniya_exam_archive_v1','wataniya_att_batches_v1','wataniya_homework_v1','wataniya_hw_subs_v1','wataniya_messages_v1','wataniya_social_cases_v1','wataniya_exam_attempts_v1','wataniya_curriculum_books','wataniya_student_stars_v1','wataniya_student_activity_v1','wataniya_live_classes_v1','wataniya_live_joins_v1'];
  const IKSET=new Set(IK),MAPK=new Set(['wataniya_student_stars_v1','wataniya_student_activity_v1']);
  const MEM={},SNAPI={},itimers={};let itemsSince='',itemsReady=false,readableKeys=new Set(IK);
  IK.forEach(k=>{try{_ri.call(localStorage,k)}catch(_){}});
