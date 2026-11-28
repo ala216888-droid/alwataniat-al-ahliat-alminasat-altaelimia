@@ -28,11 +28,17 @@ const KV = {
   wataniya_student_instructions: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs'] },
   wataniya_access_v1: { read: 'auth', write: ['principal', 'financial', 'student_affairs'] },
   wataniya_exam_mode_v1: { read: 'auth', write: ['principal', 'tech_deputy', 'supervisor', 'teacher'] },
+  wataniya_period_times: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs', 'supervisor'] },
 };
 const MAX_KV_BYTES = 1800000;
 
 export default {
-  async fetch(req, env) {
+  async scheduled(event, env, ctx) {
+    await ensureSchema(env);
+    ctx.waitUntil((async () => { try { await periodReminders(env); } catch (_) {} try { await drainPush(env, 40); } catch (_) {} })());
+  },
+  async fetch(req, env, ctx) {
+    env.__ctx = ctx;
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
       try {
@@ -60,7 +66,7 @@ function json(obj, status = 200) {
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const latin = s => String(s == null ? '' : s).replace(/[٠-٩]/g, d => AR.indexOf(d));
 const normId = s => latin(s).trim().replace(/\s+/g, ' ').toLowerCase();
-const normPhone = s => latin(s).replace(/[^\d]/g, '').replace(/^(00)?967/, '').replace(/^0+/, '');
+const normPhone = s => latin(s).replace(/[^\d]/g, '').replace(/^(00)?(967|966)/, '').replace(/^0+/, '');
 const normEmail = s => String(s || '').trim().toLowerCase();
 const looksEmail = s => /@/.test(String(s || ''));
 const splitList = s => String(s || '').split(/[,،;\n]/).map(x => x.trim()).filter(Boolean);
@@ -164,6 +170,10 @@ async function ensureSchema(env) {
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_items_part ON items(part, k)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS deleted_items (k TEXT NOT NULL, id TEXT NOT NULL, part TEXT, at TEXT NOT NULL)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_del_at ON deleted_items(at)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS push_subs (hash TEXT PRIMARY KEY, endpoint TEXT NOT NULL, tags TEXT NOT NULL, user_key TEXT, created_at TEXT)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS push_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL, title TEXT, body TEXT, url TEXT, created_at TEXT, sent INTEGER DEFAULT 0, sent_at TEXT)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pq_sent ON push_queue(sent, id)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pq_hash ON push_queue(hash, sent_at)'),
   ]);
   schemaReady = true;
 }
@@ -173,6 +183,10 @@ async function api(req, env, url) {
   const m = req.method;
   await ensureSchema(env);
   if (p === '/api/items' && m === 'GET') return itemsGet(req, env, url);
+  if (p === '/api/push/key' && m === 'GET') return json({ key: (await vapid(env)).pub });
+  if (p === '/api/push/subscribe' && m === 'POST') return pushSubscribe(req, env);
+  if (p === '/api/push/unsubscribe' && m === 'POST') return pushUnsubscribe(req, env);
+  if (p === '/api/push/peek' && m === 'GET') return pushPeek(env, url);
   if (p === '/api/items' && m === 'POST') return itemsPost(req, env);
 
   if (p === '/api/status' && m === 'GET') {
@@ -474,6 +488,7 @@ function partOf(k, id, d) {
   const c = ITEMS[k];
   if (c.map) return 's:' + normId(String(id).split('|')[0]);
   for (const f of c.sid || []) { const v = d && d[f]; if (v != null && String(v).trim()) return 's:' + normId(v); }
+  if (c.msg && d && d.to === 'teachers' && d.teacher) return 't:' + (looksEmail(d.teacher) ? normEmail(d.teacher) : normPhone(d.teacher));
   if (c.msg) return 'r:' + String((d && d.to) || 'all') + ':' + String((d && d.grade) || '*');
   if (d && d.grade) return 'g:' + String(d.grade).trim();
   return 'all';
@@ -485,6 +500,8 @@ async function scopeOf(env, a) {
   if (a.kind === 'teacher') {
     const gs = a.grades;
     const parts = ['all', 'r:all:*', 'r:teachers:*', ...gs.flatMap(g => ['g:' + g, 'r:teachers:' + g, 'r:all:' + g])];
+    if (a.phone) parts.push('t:' + a.phone);
+    if (a.email) parts.push('t:' + a.email);
     return { parts, grades: gs };
   }
   let kids;
@@ -587,6 +604,7 @@ async function itemsPost(req, env) {
     const data = JSON.stringify(d);
     if (data.length > MAX_ITEM_BYTES) fail(413, 'الملف أو الصورة كبيرة جداً (الحد الأقصى تقريباً 1.5 ميجا). صغّرها ثم حاول مرة أخرى.');
     const owner = a.kind === 'staff' || a.kind === 'teacher' ? String(a.userId) : a.kind + ':' + (a.studentId || '');
+    if (o.k === 'wataniya_messages_v1' && !old) stmts.push(enqueueStmt(env, part, d.title || 'رسالة جديدة', d.body || '', now));
     stmts.push(env.DB.prepare(
       `INSERT INTO items (k,id,part,owner,data,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?6)
        ON CONFLICT(k,id) DO UPDATE SET part=excluded.part, data=excluded.data, updated_at=excluded.updated_at`
@@ -594,5 +612,136 @@ async function itemsPost(req, env) {
     n++;
   }
   if (stmts.length) await env.DB.batch(stmts);
+  if (ops.some(o => o.k === 'wataniya_messages_v1') && env.__ctx) env.__ctx.waitUntil(drainPush(env, 40).catch(() => {}));
   return json({ ok: true, n, now });
+}
+
+
+/* ===================== إشعارات الجوال في الخلفية (Web Push) ===================== */
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64uStr = str => b64u(new TextEncoder().encode(str));
+let VAPID = null;
+async function vapid(env) {
+  if (VAPID) return VAPID;
+  const row = await env.DB.prepare("SELECT value FROM content WHERE key='__vapid'").first();
+  if (row) { VAPID = JSON.parse(row.value); return VAPID; }
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pub = b64u(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const priv = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const v = { pub, priv };
+  await env.DB.prepare("INSERT OR IGNORE INTO content (key,value,updated_at) VALUES ('__vapid',?1,?2)").bind(JSON.stringify(v), now()).run();
+  const again = await env.DB.prepare("SELECT value FROM content WHERE key='__vapid'").first();
+  VAPID = JSON.parse(again.value);
+  return VAPID;
+}
+async function vapidAuth(env, endpoint) {
+  const v = await vapid(env);
+  const aud = new URL(endpoint).origin;
+  const head = b64uStr(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  const body = b64uStr(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:info@wataniya-school.app' }));
+  const key = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(head + '.' + body));
+  return `vapid t=${head}.${body}.${b64u(sig)}, k=${v.pub}`;
+}
+async function sha(str) { return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str))).slice(0, 40); }
+
+async function tagsFor(env, a) {
+  if (a.kind === 'staff') return ['r:all:*', 'r:staff:*'];
+  if (a.kind === 'teacher') {
+    const t = ['r:all:*', 'r:teachers:*', ...a.grades.flatMap(g => ['r:teachers:' + g, 'r:all:' + g])];
+    if (a.phone) t.push('t:' + a.phone);
+    if (a.email) t.push('t:' + a.email);
+    return t;
+  }
+  const sc = await scopeOf(env, a);
+  return sc.parts.filter(p => p.startsWith('s:') || p.startsWith('r:'));
+}
+async function pushSubscribe(req, env) {
+  const a = await auth(req, env);
+  const b = await body(req);
+  const ep = String((b.sub && b.sub.endpoint) || '');
+  if (!/^https:\/\//.test(ep) || ep.length > 1000) fail(400, 'اشتراك غير صالح.');
+  const hash = await sha(ep);
+  const tags = await tagsFor(env, a);
+  const uk = a.kind + ':' + (a.userId || a.studentId || '');
+  await env.DB.prepare('INSERT INTO push_subs (hash,endpoint,tags,user_key,created_at) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(hash) DO UPDATE SET tags=excluded.tags, user_key=excluded.user_key')
+    .bind(hash, ep, JSON.stringify(tags), uk, now()).run();
+  return json({ ok: true });
+}
+async function pushUnsubscribe(req, env) {
+  const b = await body(req);
+  const ep = String(b.endpoint || '');
+  if (ep) await env.DB.prepare('DELETE FROM push_subs WHERE hash=?1').bind(await sha(ep)).run();
+  return json({ ok: true });
+}
+async function pushPeek(env, url) {
+  const ep = String(url.searchParams.get('e') || '');
+  if (!ep) return json({ items: [] });
+  const since = new Date(Date.now() - 15 * 60e3).toISOString();
+  const rows = (await env.DB.prepare('SELECT id,title,body,url FROM push_queue WHERE hash=?1 AND sent=1 AND sent_at>=?2 ORDER BY id DESC LIMIT 3').bind(await sha(ep), since).all()).results || [];
+  return json({ items: rows.reverse().map(r => ({ tag: 'n' + r.id, title: r.title, body: r.body, url: r.url || '/' })) });
+}
+function enqueueStmt(env, part, title, bodyText, at) {
+  return env.DB.prepare(
+    `INSERT INTO push_queue (hash,title,body,url,created_at) SELECT DISTINCT s.hash, ?2, ?3, '/', ?4 FROM push_subs s, json_each(s.tags) t WHERE t.value = ?1`
+  ).bind(part, String(title).slice(0, 120), String(bodyText).replace(/\s+/g, ' ').slice(0, 220), at);
+}
+async function drainPush(env, max) {
+  const rows = (await env.DB.prepare('SELECT q.id, s.endpoint, s.hash FROM push_queue q JOIN push_subs s ON s.hash=q.hash WHERE q.sent=0 ORDER BY q.id LIMIT ?1').bind(max).all()).results || [];
+  if (!rows.length) return 0;
+  const done = [], gone = [];
+  await Promise.all(rows.map(async r => {
+    try {
+      const res = await fetch(r.endpoint, { method: 'POST', headers: { TTL: '86400', Urgency: 'high', Authorization: await vapidAuth(env, r.endpoint), 'Content-Length': '0' } });
+      if (res.status === 404 || res.status === 410) gone.push(r.hash);
+      done.push(r.id);
+    } catch (_) { done.push(r.id); }
+  }));
+  const t = now();
+  const stmts = [env.DB.prepare('UPDATE push_queue SET sent=1, sent_at=?2 WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(done), t)];
+  if (gone.length) stmts.push(env.DB.prepare('DELETE FROM push_subs WHERE hash IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(gone)));
+  // تنظيف الإشعارات القديمة
+  stmts.push(env.DB.prepare('DELETE FROM push_queue WHERE sent=1 AND sent_at < ?1').bind(new Date(Date.now() - 3 * 864e5).toISOString()));
+  await env.DB.batch(stmts);
+  return rows.length;
+}
+
+/* تذكير المعلم قبل حصته بخمس دقائق (حسب توقيت اليمن) */
+const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const ORD = [['الاولى', 'الأولى', 'الأول', 'الاول'], ['الثانية', 'الثاني'], ['الثالثة', 'الثالث'], ['الرابعة', 'الرابع'], ['الخامسة', 'الخامس'], ['السادسة', 'السادس'], ['السابعة', 'السابع'], ['الثامنة', 'الثامن']];
+function periodTime(period, times) {
+  const p = latin(period);
+  const tm = p.match(/(\d{1,2}):(\d{2})/);
+  if (tm) return tm[1].padStart(2, '0') + ':' + tm[2];
+  const d = p.match(/\d+/);
+  let i = d ? (+d[0]) - 1 : ORD.findIndex(ws => ws.some(w => p.includes(w)));
+  return i >= 0 && times[i] ? times[i] : '';
+}
+const cleanName = s => String(s || '').replace(/^(أ\.|أ\/|ا\.|الأستاذة?|الاستاذة?|أستاذة?)\s*/, '').replace(/\s+/g, ' ').trim();
+async function periodReminders(env) {
+  const ye = new Date(Date.now() + 3 * 3600e3);
+  const day = DAYS[ye.getUTCDay()];
+  const target = new Date(ye.getTime() + 5 * 60e3);
+  const hhmm = String(target.getUTCHours()).padStart(2, '0') + ':' + String(target.getUTCMinutes()).padStart(2, '0');
+  const kv = (await env.DB.prepare("SELECT key,value FROM content WHERE key IN ('wataniya_period_times','wataniya_schedule')").all()).results || [];
+  const get = k => { const r = kv.find(x => x.key === k); try { return JSON.parse(JSON.parse(r.value)); } catch (_) { return null; } };
+  const times = get('wataniya_period_times') || [];
+  const sched = get('wataniya_schedule') || [];
+  const due = sched.filter(x => x && x.day === day && x.teacher && periodTime(x.period, times) === hhmm);
+  if (!due.length) return;
+  const teachers = (await env.DB.prepare("SELECT id,name,phone,email FROM users WHERE role='teacher'").all()).results || [];
+  const t = now(), stmts = [];
+  for (const x of due) {
+    const tr = teachers.find(u => cleanName(u.name) === cleanName(x.teacher)) || teachers.find(u => cleanName(u.name).includes(cleanName(x.teacher)) || cleanName(x.teacher).includes(cleanName(u.name)));
+    if (!tr) continue;
+    const who = tr.phone || tr.email; if (!who) continue;
+    const part = 't:' + who;
+    const title = `تذكير: حصتك بعد 5 دقائق`;
+    const bodyText = `${x.subject || ''} — الصف ${x.grade || ''} (الحصة ${x.period}). لا تنسَ تحضير الطلاب.`;
+    const id = 'rem' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const msg = { id, at: t, from: 'المنصة', fromRole: 'تذكير', to: 'teachers', teacher: who, grade: '', sid: '', kind: 'reminder', title, body: bodyText };
+    stmts.push(env.DB.prepare('INSERT INTO items (k,id,part,owner,data,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?6)').bind('wataniya_messages_v1', id, part, 'system', JSON.stringify(msg), t));
+    stmts.push(enqueueStmt(env, part, title, bodyText, t));
+  }
+  if (stmts.length) await env.DB.batch(stmts);
 }

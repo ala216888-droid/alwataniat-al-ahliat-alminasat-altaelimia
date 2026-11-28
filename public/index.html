@@ -1225,7 +1225,7 @@ const _origWriteStore=writeStore;
 window.writeStore=function(k,v){const before=readStore(k).length;try{_origWriteStore(k,v)}catch(e){alert('مساحة التخزين في المتصفح ممتلئة (الملف كبير). يرجى رفع ملف أصغر حجماً.');return false}if(k==='wataniya_media'&&Array.isArray(v)&&v.length>before&&v[0])pushNotification('announcements','المركز الإعلامي: '+v[0].title,v[0].category||'');return true};
 
 function normId(s){return String(s||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g,' ').toLowerCase()}
-function normPhone(p){return normId(p).replace(/[^\d]/g,'').replace(/^(00)?967/,'').replace(/^0+/,'')}
+function normPhone(p){return normId(p).replace(/[^\d]/g,'').replace(/^(00)?(967|966)/,'').replace(/^0+/,'')}
 
 /* الإشعارات */
 function pushNotification(type,title,body){try{const a=readNotifications();a.unshift({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),type,icon:NOTE_ICONS[type]||'♧',title,body,date:new Date().toLocaleString('ar',{dateStyle:'medium',timeStyle:'short'}),read:false});writeNotifications(a.slice(0,200));renderNotifications();renderHomeNotifications();}catch(e){}}
@@ -3374,9 +3374,9 @@ table.gs{width:100%;border-collapse:collapse;min-width:0!important;font-size:14p
  function sendMsg(m,silent){const a=msgs(),s=ses();a.push(Object.assign({id:uid(),at:new Date().toISOString(),from:s.name||'إدارة المدرسة',fromRole:SR[sub()]?.n||'الإدارة',grade:'',sid:'',teacher:''},m));return W(MK,a)}
  function childGrade(id){const x=_rs('wataniya_students_v1').find(s=>normId(s.id)===normId(id));return x?x.grade:''}
  function myMsgs(){const r=role();let me=null;
-  if(r==='parent'){const p=par(),g=childGrade(p.id);return msgs().filter(m=>m.to==='parents'&&(m.sid?normId(m.sid)===normId(p.id):(!m.grade||m.grade===g)))}
-  if(r==='student'){const s=stu(),g=s.grade||childGrade(s.id);return msgs().filter(m=>m.to==='students'&&(m.sid?normId(m.sid)===normId(s.id):(!m.grade||m.grade===g)))}
-  if(r==='teacher'){const s=ses(),gs=split(s.grades);return msgs().filter(m=>m.to==='teachers'&&(m.teacher?normalizeContact(m.teacher)===normalizeContact(s.contact):(!m.grade||gs.includes(m.grade))))}
+  if(r==='parent'){const p=par(),g=childGrade(p.id);return msgs().filter(m=>(m.to==='parents'||m.to==='all')&&(m.sid?normId(m.sid)===normId(p.id):(!m.grade||m.grade===g)))}
+  if(r==='student'){const s=stu(),g=s.grade||childGrade(s.id);return msgs().filter(m=>(m.to==='students'||m.to==='all')&&(m.sid?normId(m.sid)===normId(s.id):(!m.grade||m.grade===g)))}
+  if(r==='teacher'){const s=ses(),gs=split(s.grades);return msgs().filter(m=>(m.to==='teachers'||m.to==='all')&&(m.teacher?normalizeContact(m.teacher)===normalizeContact(s.contact):(!m.grade||gs.includes(m.grade))))}
   return []}
  const readKey=()=>{const r=role();return 'wataniya_msg_read_'+r+'_'+(r==='parent'?normId(par().id):r==='student'?normId(stu().id):normalizeContact(ses().contact||''))};
  window.inboxUnread=()=>{const rd=J(readKey(),[]);return myMsgs().filter(m=>!rd.includes(m.id)).length};
@@ -3386,14 +3386,14 @@ table.gs{width:100%;border-collapse:collapse;min-width:0!important;font-size:14p
   W(readKey(),[...new Set([...rd,...l.map(m=>m.id)])])}
  function renderMessages(){const box=$('ms-body');if(!box)return;const sc=scope(),gs=sc||allGrades,s=ses();const T=_rs('wataniya_teachers_v1');
   const mine=msgs().filter(m=>m.from===(s.name||'إدارة المدرسة')).sort((a,b)=>String(b.at).localeCompare(a.at)).slice(0,20);
-  box.innerHTML=`<div class="panel"><h3>رسالة جديدة</h3>${sc?`<p class="muted-note">نطاق إشرافك: ${sc.length?sc.map(esc).join('، '):'لم تُحدد صفوف بعد — راجع مدير المدرسة'}</p>`:''}<div class="form-grid"><label class="ms-l">إلى<select id="ms-to"><option value="parents">أولياء الأمور</option><option value="students">الطلاب</option><option value="teachers">المعلمون</option></select></label><label class="ms-l">الصف<select id="ms-grade">${sc?'':'<option value="">جميع الصفوف</option>'}${gs.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label><label class="ms-l" id="ms-one-l">طالب محدد (اختياري)<select id="ms-one"></select></label><input id="ms-title" placeholder="عنوان الرسالة"><textarea id="ms-body-t" rows="4" placeholder="نص الرسالة"></textarea></div><button type="button" class="action-btn" id="ms-send" style="margin-top:10px">إرسال</button></div>
-  <div class="panel"><h3>الرسائل المرسلة</h3>${mine.length?`<div class="ib-list">${mine.map(m=>`<article class="ib-item k-${m.kind||'msg'}"><div class="ib-top"><span class="ib-k">${m.to==='parents'?'أولياء الأمور':m.to==='students'?'الطلاب':'المعلمون'}${m.grade?' · الصف '+esc(m.grade):' · الجميع'}${m.sid?' · '+esc(_rs('wataniya_students_v1').find(x=>normId(x.id)===normId(m.sid))?.name||m.sid):''}</span><small>${fmtT(m.at)}</small></div><h4>${esc(m.title)}</h4><p>${esc(m.body)}</p></article>`).join('')}</div>`:'<p class="muted-note">لم ترسل أي رسالة بعد.</p>'}</div>`;
-  const fillOne=()=>{const to=$('ms-to').value,g=$('ms-grade').value;const sel=$('ms-one');$('ms-one-l').firstChild.textContent=to==='teachers'?'معلم محدد (اختياري)':'طالب محدد (اختياري)';
+  box.innerHTML=`<div class="panel"><h3>رسالة جديدة</h3>${sc?`<p class="muted-note">نطاق إشرافك: ${sc.length?sc.map(esc).join('، '):'لم تُحدد صفوف بعد — راجع مدير المدرسة'}</p>`:''}<div class="form-grid"><label class="ms-l">إلى<select id="ms-to"><option value="parents">أولياء الأمور</option><option value="students">الطلاب</option><option value="teachers">المعلمون</option><option value="all">الجميع (أولياء الأمور والطلاب والمعلمون)</option></select></label><label class="ms-l">الصف<select id="ms-grade">${sc?'':'<option value="">جميع الصفوف</option>'}${gs.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label><label class="ms-l" id="ms-one-l">طالب محدد (اختياري)<select id="ms-one"></select></label><input id="ms-title" placeholder="عنوان الرسالة"><textarea id="ms-body-t" rows="4" placeholder="نص الرسالة"></textarea></div><button type="button" class="action-btn" id="ms-send" style="margin-top:10px">إرسال</button></div>
+  <div class="panel"><h3>الرسائل المرسلة</h3>${mine.length?`<div class="ib-list">${mine.map(m=>`<article class="ib-item k-${m.kind||'msg'}"><div class="ib-top"><span class="ib-k">${m.to==='parents'?'أولياء الأمور':m.to==='students'?'الطلاب':m.to==='all'?'الجميع':'المعلمون'}${m.grade?' · الصف '+esc(m.grade):' · الجميع'}${m.sid?' · '+esc(_rs('wataniya_students_v1').find(x=>normId(x.id)===normId(m.sid))?.name||m.sid):''}</span><small>${fmtT(m.at)}</small></div><h4>${esc(m.title)}</h4><p>${esc(m.body)}</p></article>`).join('')}</div>`:'<p class="muted-note">لم ترسل أي رسالة بعد.</p>'}</div>`;
+  const fillOne=()=>{const to=$('ms-to').value,g=$('ms-grade').value;const sel=$('ms-one');$('ms-one-l').style.display=to==='all'?'none':'';if(to==='all'){sel.innerHTML='<option value=""></option>';return}$('ms-one-l').firstChild.textContent=to==='teachers'?'معلم محدد (اختياري)':'طالب محدد (اختياري)';
    if(to==='teachers')sel.innerHTML='<option value="">جميع المعلمين</option>'+T.filter(t=>!g||split(t.grades).includes(g)).map(t=>`<option value="${esc(t.phone||t.email)}">${esc(t.name)}</option>`).join('');
    else sel.innerHTML='<option value="">'+(to==='parents'?'جميع أولياء الأمور':'جميع الطلاب')+'</option>'+(g?roster().filter(x=>x.grade===g).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''):'')};
   $('ms-to').onchange=fillOne;$('ms-grade').onchange=fillOne;fillOne();
   $('ms-send').onclick=()=>{const to=$('ms-to').value,g=$('ms-grade').value,one=$('ms-one').value,ti=$('ms-title').value.trim(),bd=$('ms-body-t').value.trim();if(!ti||!bd){alert('اكتب عنوان الرسالة ونصها.');return}if(sc&&!sc.length){alert('لم تُحدد لك صفوف إشراف بعد.');return}
-   if(sendMsg({to,grade:g,sid:to==='teachers'?'':one,teacher:to==='teachers'?one:'',title:ti,body:bd,kind:'msg'})){alert('تم إرسال الرسالة.');renderMessages()}}}
+   if(sendMsg({to,grade:g,sid:(to==='teachers'||to==='all')?'':one,teacher:to==='teachers'?one:'',title:ti,body:bd,kind:'msg'})){alert('تم إرسال الرسالة.');renderMessages()}}}
 
  /* ===================== الخدمة الاجتماعية ===================== */
  const CK='wataniya_social_cases_v1';
@@ -4055,6 +4055,8 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
   let p=$('sa-list-panel');
   if(!p){p=document.createElement('div');p.className='panel';p.id='sa-list-panel';p.innerHTML='<div class="sa-lh"><h3>قائمة الطلاب</h3><span class="sa-cnt" id="sa-cnt"></span></div><input id="sa-q" placeholder="بحث بالاسم أو رقم الجلوس أو الجوال">';
    const first=page.querySelector('.panel');first.after(p);const ctr=page.querySelector('.att-controls');if(ctr)p.appendChild(ctr);p.appendChild(tw)}
+  // اختيار أول صف فيه طلاب تلقائياً
+  try{const f=document.getElementById('sa-filter'),all=readStore('wataniya_students_v1');if(f&&all.length&&!all.some(x=>x.grade===f.value)){const g=[...f.options].map(o=>o.value).find(v=>all.some(x=>x.grade===v));if(g){f.value=g;f.dispatchEvent(new Event('change'))}}}catch(_){}
   filter()}
  function filter(){const q=($('sa-q')?.value||'').trim();const rows=[...document.querySelectorAll('#sa-table tr')];let n=0;
   rows.forEach(r=>{if(r.querySelector('.empty-row'))return;const ok=!q||r.textContent.includes(q);r.style.display=ok?'':'none';if(ok)n++});
@@ -4101,6 +4103,38 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  let t=0;document.addEventListener('input',e=>{if(e.target.id!=='rf-q')return;fq=e.target.value;clearTimeout(t);t=setTimeout(()=>{renderResultsPage();const i=document.getElementById('rf-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},300)});
 })();
 </script>
+<style id="v85-styles">
+.pt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:8px 0}
+.pt-grid label{display:grid;gap:4px;font-weight:800;font-size:12.5px;color:#4a3f57}
+.pt-grid input{border:1.5px solid #E3CFE6;border-radius:10px;padding:8px;font:700 14px Tajawal,sans-serif;direction:ltr;text-align:center}
+</style>
+<script id="v85-script">
+(function(){
+ const MK='wataniya_messages_v1',$=id=>document.getElementById(id);
+ const J=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(_){return d}};
+ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+ function ses(){return J('wataniya_exam_session_v1',{})||{}}
+ function addMsg(m){const a=J(MK,[]);a.push(Object.assign({id:uid(),at:new Date().toISOString(),from:ses().name||'إدارة المدرسة',fromRole:'الإدارة',grade:'',sid:'',teacher:''},m));localStorage.setItem(MK,JSON.stringify(a))}
+ // 1) رسالة لولي الأمر عند اعتماد النتيجة
+ const _ap=window.approveStudentResult;
+ if(_ap)window.approveStudentResult=function(i,approved){const before=(readStore('wataniya_published_results')[i]||{});const r=_ap.apply(this,arguments);
+  try{const x=readStore('wataniya_published_results')[i];if(approved&&x&&x.status==='approved'&&before.status!=='approved'){const per=window.periodLabel?periodLabel(x.period):x.period;
+   addMsg({to:'parents',sid:x.identifier,grade:x.grade,kind:'results',fromRole:'شؤون الطلاب',title:'نزلت نتيجة '+(x.name||'ابنكم')+' — '+per,body:`تم اعتماد نتيجة ${x.name||''} (${per}). يمكنكم الاطلاع عليها من قسم «النتائج» في منصة المدرسة.`})}}catch(_){}
+  return r};
+ // 2) رسالة للجميع عند نشر خبر في المركز الإعلامي
+ const _ws=window.writeStore;
+ window.writeStore=function(k,v){const before=k==='wataniya_media'?readStore(k).length:0;const r=_ws.apply(this,arguments);
+  try{if(k==='wataniya_media'&&r!==false&&Array.isArray(v)&&v.length>before&&v[0]){addMsg({to:'all',kind:'news',fromRole:'المركز الإعلامي',title:'خبر جديد: '+(v[0].title||''),body:String(v[0].body||v[0].summary||v[0].category||'').slice(0,200)||'اطّلع على التفاصيل في منصة المدرسة.'})}}catch(_){}
+  return r};
+ // 3) أوقات الحصص (لتذكير المعلمين قبل الحصة)
+ const PK='wataniya_period_times',N=['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة'];
+ const DEF=['07:30','08:15','09:00','09:45','10:30','11:15','12:00','12:45'];
+ function panel(){const host=$('sup-schedule');if(!host||$('pt-panel'))return;const t=J(PK,null)||DEF;const d=document.createElement('div');d.id='pt-panel';d.className='panel';d.style.marginTop='14px';
+  d.innerHTML=`<h3>أوقات الحصص</h3><p class="muted-note">يصل للمعلم تذكير على جواله قبل حصته بخمس دقائق حسب هذه الأوقات وجدول الحصص (اسم المعلم في الجدول يجب أن يطابق اسمه في دليل المعلمين).</p><div class="pt-grid">${N.map((n,i)=>`<label>الحصة ${n}<input type="time" data-pt="${i}" value="${t[i]||''}"></label>`).join('')}</div><button type="button" class="action-btn" id="pt-save">حفظ الأوقات</button>`;host.appendChild(d)}
+ document.addEventListener('click',e=>{if(e.target.id!=='pt-save')return;const v=[...document.querySelectorAll('[data-pt]')].map(i=>i.value||'');localStorage.setItem(PK,JSON.stringify(v));alert('تم حفظ أوقات الحصص.')});
+ const _sp=window.showSupportPanel;if(_sp)window.showSupportPanel=function(id){const r=_sp.apply(this,arguments);if(id==='sup-schedule')setTimeout(panel,0);return r};
+})();
+</script>
 <script id="cloud-script">
 /* ===== الربط بالسيرفر (Cloudflare D1) — المرحلة 1 =====
    يعمل فقط عند فتح المنصة من رابطها على الإنترنت. عند فتح الملف من الجهاز تبقى المنصة كما هي. */
@@ -4112,7 +4146,7 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  document.documentElement.classList.add('cloud');
  const TK='wataniya_cloud_token',API='/api';
  const COLS={wataniya_students_v1:'students',wataniya_teachers_v1:'teachers',wataniya_staff_v1:'staff'};
- const KVS=['wataniya_about_content','wataniya_ticker_v1','wataniya_school_logo','wataniya_calendar_events_v1','wataniya_annual_calendar','wataniya_media','wataniya_videos','wataniya_resources','wataniya_activities','wataniya_schedule','wataniya_result_subjects_v1','wataniya_parent_instructions','wataniya_student_instructions','wataniya_access_v1'];
+ const KVS=['wataniya_about_content','wataniya_ticker_v1','wataniya_school_logo','wataniya_calendar_events_v1','wataniya_annual_calendar','wataniya_media','wataniya_videos','wataniya_resources','wataniya_activities','wataniya_schedule','wataniya_result_subjects_v1','wataniya_parent_instructions','wataniya_student_instructions','wataniya_access_v1','wataniya_exam_mode_v1','wataniya_period_times'];
  const KVSET=new Set(KVS);
  const SESS=['wataniya_student_session_v1','wataniya_parent_session_v1','wataniya_exam_session_v1'];
  // بيانات تجريبية محلية لا علاقة لها بالسيرفر: تُفرَّغ مرة واحدة على كل جهاز
@@ -4163,7 +4197,7 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
   try{applyRole()}catch(_){}
   const v=document.querySelector('.view.active');try{paintPage(v?v.id:'home')}catch(_){}}
 
- async function loadAll(){const d=await call('/data');setAppSession(d.session);applyData(d,true);ready=true;rerender();startItems(d.session);return d}
+ async function loadAll(){const d=await call('/data');setAppSession(d.session);applyData(d,true);ready=true;rerender();startItems(d.session);pushSub(false).catch(()=>{});setTimeout(pushCard,0);return d}
 
  function sessionExpired(){try{_ri.call(localStorage,TK)}catch(_){}ready=false;stopItems();setAppSession(null);applyData({teachers:[]},false);document.body.classList.add('on-landing');rerender();status('انتهت الجلسة، سجّل الدخول من جديد.','err')}
 
@@ -4328,10 +4362,10 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  const EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.4 0-10-7-10-7a18.5 18.5 0 0 1 5.1-5.9M9.9 5.2A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M2 2l20 20"/></svg>';
  const PH=n=>`<span class="cl-ph"><span class="cc">&#x202A;+967&#x202C;</span><input name="${n}" inputmode="numeric" autocomplete="tel" maxlength="14" placeholder="7xxxxxxxx"></span>`;
  const PW=(n,ac)=>`<span class="cl-pwbox"><input name="${n}" type="password" autocomplete="${ac}"><button type="button" class="cl-eye" aria-label="إظهار كلمة المرور" tabindex="-1">${EYE}</button></span>`;
- const yemenPhone=v=>{const d=String(v||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'').replace(/^(00)?967/,'').replace(/^0+/,'');return /^7\d{8}$/.test(d)?d:''};
- const PHONE_ERR='رقم الجوال غير صحيح. اكتب الرقم اليمني 9 أرقام يبدأ بـ 7 (مثال: 777123456).';
+ const yemenPhone=v=>{const d=String(v||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'').replace(/^(00)?(967|966)/,'').replace(/^0+/,'');return /^[75]\d{8}$/.test(d)?d:''};
+ const PHONE_ERR='رقم الجوال غير صحيح. اكتب الرقم 9 أرقام: يمني يبدأ بـ 7 (مثال: 777123456) أو سعودي يبدأ بـ 5.';
  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.cl-eye');if(!b)return;e.preventDefault();const i=b.parentElement.querySelector('input');const show=i.type==='password';i.type=show?'text':'password';b.innerHTML=show?EYE_OFF:EYE;b.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور');i.focus()});
- document.addEventListener('input',e=>{const i=e.target;if(!i.closest||!i.closest('.cl-ph'))return;const v=i.value.replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');if(v!==i.value)i.value=v});
+ document.addEventListener('input',e=>{const i=e.target;if(!i.closest||!i.closest('.cl-ph'))return;const v=i.value.replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');if(v!==i.value)i.value=v;const n=v.replace(/^(00)?(967|966)/,'').replace(/^0+/,'');const cc=i.parentElement.querySelector('.cc');if(cc)cc.innerHTML=/^5/.test(n)||/^(00)?966/.test(v)?'&#x202A;+966&#x202C;':'&#x202A;+967&#x202C;'});
  function form(dlg,role){dlg.querySelectorAll('.cl-form').forEach(f=>f.remove());const f=document.createElement('form');f.className='cl-form';f.noValidate=true;
   const staff=role==='teacher'||role==='admin';
   if(role==='admin'&&setupNeeded){f.dataset.mode='setup';f.innerHTML=`<div class="cl-note">أول دخول للمنصة: أنشئ حساب مدير المدرسة. يتم هذا مرة واحدة فقط، وبعده يضيف المدير باقي الموظفين والمعلمين.</div><label>اسم مدير المدرسة<input name="name" autocomplete="name"></label><label>رقم الجوال${PH('phone')}</label><label>كلمة المرور (6 على الأقل)${PW('password','new-password')}</label><label>تأكيد كلمة المرور${PW('password2','new-password')}</label><div class="cl-msg"></div><button type="submit">إنشاء الحساب والدخول</button>`}
@@ -4368,11 +4402,44 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  /* ---------- تسجيل الخروج ---------- */
  const _bl=window.backToLanding;window.backToLanding=function(){_bl.apply(this,arguments);if(!document.body.classList.contains('on-landing'))return;
   const t=token();if(t)fetch(API+'/logout',{method:'POST',headers:{authorization:'Bearer '+t}}).catch(()=>{});
-  try{_ri.call(localStorage,TK)}catch(_){}ready=false;stopItems();
+  pushOff();try{_ri.call(localStorage,TK)}catch(_){}ready=false;stopItems();
   // لا نترك بيانات الطلاب على الجهاز بعد الخروج
   rawSet('wataniya_students_v1',[]);rawSet('wataniya_staff_v1',[]);
   KVS.forEach(k=>{if(!['wataniya_about_content','wataniya_ticker_v1','wataniya_school_logo','wataniya_calendar_events_v1','wataniya_annual_calendar','wataniya_media'].includes(k)){}});
   publicLoad()};
+
+
+ /* ---------- إشعارات الجوال في الخلفية ---------- */
+ const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+ const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ const u8=b=>{const p='='.repeat((4-b.length%4)%4),s=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...s].map(c=>c.charCodeAt(0)))};
+ async function pushSub(ask){
+  if(!pushOK()||!token())return false;
+  if(ask){const p=await Notification.requestPermission();if(p!=='granted')return false}else if(Notification.permission!=='granted')return false;
+  const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub){const {key}=await call('/push/key');sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)})}
+  await call('/push/subscribe',{method:'POST',body:{sub:sub.toJSON()}});return true}
+ async function pushOff(){try{if(!pushOK())return;const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub){fetch(API+'/push/unsubscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{});await sub.unsubscribe()}}catch(_){}}
+ function pushCard(){const home=document.getElementById('home');if(!home)return;let c=document.getElementById('cl-push');
+  const dismissed=localStorage.getItem('wataniya_push_dismiss');
+  const iosNeedsHome=isIOS&&!standalone&&!('PushManager' in window);
+  const show=ready&&!dismissed&&(iosNeedsHome||(pushOK()&&Notification.permission!=='granted'));
+  if(!show){c&&c.remove();return}
+  if(!c){c=document.createElement('div');c.id='cl-push';home.prepend(c)}
+  const denied='Notification' in window&&Notification.permission==='denied';
+  c.innerHTML=iosNeedsHome?`<div class="clp-i">🔔</div><div class="clp-t"><b>لتصلك إشعارات المدرسة على الآيفون</b><span>اضغط زر المشاركة ⬆️ في المتصفح ثم «إضافة إلى الشاشة الرئيسية»، وافتح المنصة من الأيقونة الجديدة ثم فعّل الإشعارات.</span></div><button type="button" class="clp-x" data-clp="x">✕</button>`
+   :denied?`<div class="clp-i">🔕</div><div class="clp-t"><b>الإشعارات متوقفة</b><span>لتصلك رسائل المدرسة والنتائج: اضغط على رمز القفل 🔒 بجانب رابط الموقع ← الأذونات ← الإشعارات ← السماح.</span></div><button type="button" class="clp-x" data-clp="x">✕</button>`
+   :`<div class="clp-i">🔔</div><div class="clp-t"><b>فعّل الإشعارات</b><span>تصلك رسائل المدرسة والنتائج والأخبار على جوالك حتى لو كانت المنصة مغلقة.</span></div><button type="button" class="clp-b" data-clp="on">تفعيل</button><button type="button" class="clp-x" data-clp="x">✕</button>`}
+ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-clp]');if(!b)return;
+  if(b.dataset.clp==='x'){localStorage.setItem('wataniya_push_dismiss','1');pushCard();return}
+  b.disabled=true;try{const ok=await pushSub(true);status(ok?'تم تفعيل الإشعارات ✓':'لم يتم السماح بالإشعارات',ok?'ok':'err')}catch(err){status('تعذر تفعيل الإشعارات على هذا الجهاز','err')}pushCard()});
+ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open-inbox'){try{poll();show('inbox')}catch(_){}}});
+ if(/[?&]inbox=1/.test(location.search))setTimeout(()=>{try{if(ready)show('inbox')}catch(_){}},1800);
+ css.textContent+=`#cl-push{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,#5A1C5E,#84298A);color:#fff;border-radius:18px;padding:12px 14px;margin:0 0 14px;box-shadow:0 8px 24px #5a1c5e33}
+ #cl-push .clp-i{font-size:24px}#cl-push .clp-t{flex:1;display:grid;gap:2px}#cl-push .clp-t b{font-size:15px}#cl-push .clp-t span{font-size:12.5px;opacity:.9;line-height:1.6}
+ #cl-push .clp-b{border:0;background:#F3A04A;color:#2A2233;font:800 14px Tajawal,sans-serif;border-radius:12px;padding:9px 16px;cursor:pointer}
+ #cl-push .clp-x{border:0;background:transparent;color:#fff;opacity:.7;font-size:16px;cursor:pointer;padding:4px}`;
 
  /* ---------- إدارة كلمات المرور (المدير والوكيل الفني) ---------- */
  function accPanel(){const host=document.getElementById('staff-roles');if(!host)return;let p=document.getElementById('cl-acc');
@@ -4384,7 +4451,7 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  document.addEventListener('click',async e=>{if(e.target.id!=='cl-acc-reset')return;const sel=document.getElementById('cl-acc-u');if(!sel||!sel.value)return;
   if(!confirm('إعادة تعيين كلمة مرور: '+sel.options[sel.selectedIndex].text+'؟\nسيختار كلمة مرور جديدة في دخوله القادم.'))return;
   try{await call('/users/'+sel.value+'/reset',{method:'POST'});status('تمت إعادة التعيين ✓','ok')}catch(err){status(err.message,'err')}});
- const _pp=window.paintPage;window.paintPage=function(id){_pp.apply(this,arguments);if(id==='staff-roles')setTimeout(accPanel,0)};
+ const _pp=window.paintPage;window.paintPage=function(id){_pp.apply(this,arguments);if(id==='staff-roles')setTimeout(accPanel,0);if(id==='home')setTimeout(pushCard,0)};
 
  /* ---------- البدء ---------- */
  async function publicLoad(){try{const [s,d]=await Promise.all([call('/status'),call('/public')]);setupNeeded=!!s.setup;if(ready||token())return;applyData(d,false);rerender()}catch(_){}}
