@@ -1,0 +1,17 @@
+{
+  "name": "wataniya-school",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wataniya-db",
+      "database_id": "052842d2-17f9-4dba-8c8b-11fddf6db0c0"
+    }
+  ]
+}

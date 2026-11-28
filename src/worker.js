@@ -1,0 +1,433 @@
+// منصة المدرسة الوطنية الأهلية — واجهة البرمجة (Cloudflare Worker + D1)
+// المرحلة 1: تسجيل الدخول والصلاحيات، الطلاب وأولياء الأمور، المعلمون، الموظفون، محتوى المدرسة العام
+
+const SESSION_DAYS = 30;
+const PBKDF2_ITER = 10000;
+
+// صلاحيات الكتابة حسب صفة الموظف
+const CAN = {
+  students: ['principal', 'student_affairs', 'tech_deputy'],
+  teachers: ['principal', 'tech_deputy'],
+  staff: ['principal'],
+  reset: ['principal', 'tech_deputy'],
+};
+// مفاتيح المحتوى المشترك: من يقرأ ومن يكتب
+const KV = {
+  wataniya_about_content: { read: 'public', write: ['principal', 'tech_deputy'] },
+  wataniya_ticker_v1: { read: 'public', write: ['principal', 'tech_deputy', 'student_affairs', 'supervisor'] },
+  wataniya_school_logo: { read: 'public', write: ['principal'] },
+  wataniya_calendar_events_v1: { read: 'public', write: ['principal', 'tech_deputy', 'student_affairs'] },
+  wataniya_annual_calendar: { read: 'public', write: ['principal', 'tech_deputy', 'student_affairs'] },
+  wataniya_media: { read: 'public', write: ['principal', 'tech_deputy', 'student_affairs', 'supervisor'] },
+  wataniya_videos: { read: 'auth', write: ['principal', 'tech_deputy', 'supervisor', 'teacher'] },
+  wataniya_resources: { read: 'auth', write: ['principal', 'tech_deputy', 'supervisor', 'teacher'] },
+  wataniya_activities: { read: 'auth', write: ['principal', 'tech_deputy', 'supervisor', 'teacher'] },
+  wataniya_schedule: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs', 'supervisor'] },
+  wataniya_result_subjects_v1: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs'] },
+  wataniya_parent_instructions: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs'] },
+  wataniya_student_instructions: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs'] },
+  wataniya_access_v1: { read: 'auth', write: ['principal', 'financial', 'student_affairs'] },
+};
+const MAX_KV_BYTES = 1800000;
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/')) {
+      try {
+        return await api(req, env, url);
+      } catch (e) {
+        if (e instanceof HttpError) return json({ error: e.message }, e.status);
+        return json({ error: 'حدث خطأ في السيرفر، حاول مرة أخرى.', detail: String((e && e.message) || e) }, 500);
+      }
+    }
+    return env.ASSETS.fetch(req);
+  },
+};
+
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+const fail = (status, msg) => { throw new HttpError(status, msg); };
+
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+/* ---------- أدوات ---------- */
+const AR = '٠١٢٣٤٥٦٧٨٩';
+const latin = s => String(s == null ? '' : s).replace(/[٠-٩]/g, d => AR.indexOf(d));
+const normId = s => latin(s).trim().replace(/\s+/g, ' ').toLowerCase();
+const normPhone = s => latin(s).replace(/[^\d]/g, '').replace(/^(00)?967/, '').replace(/^0+/, '');
+const normEmail = s => String(s || '').trim().toLowerCase();
+const looksEmail = s => /@/.test(String(s || ''));
+const splitList = s => String(s || '').split(/[,،;\n]/).map(x => x.trim()).filter(Boolean);
+const now = () => new Date().toISOString();
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const randHex = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+
+async function hashPassword(pw, saltHex) {
+  const salt = saltHex || randHex(16);
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: PBKDF2_ITER }, key, 256);
+  return `pbkdf2$${PBKDF2_ITER}$${salt}$${hex(bits)}`;
+}
+async function verifyPassword(pw, stored) {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 4) return false;
+  const again = await hashPassword(pw, parts[2]);
+  return again === stored;
+}
+
+async function body(req) {
+  try { return await req.json(); } catch (_) { return {}; }
+}
+
+/* ---------- الجلسات ---------- */
+async function createSession(env, { user_id = null, student_id = null, role, phone = '' }) {
+  const token = randHex(32);
+  const exp = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
+  // نخزن رقم ولي الأمر داخل الدور للجلسات العائلية: parent|777123456
+  await env.DB.prepare('INSERT INTO sessions (token,user_id,student_id,role,expires_at) VALUES (?1,?2,?3,?4,?5)')
+    .bind(token, user_id, student_id, phone ? `${role}|${phone}` : role, exp).run();
+  return token;
+}
+
+async function auth(req, env, required = true) {
+  const h = req.headers.get('authorization') || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  if (!token) { if (required) fail(401, 'يلزم تسجيل الدخول.'); return null; }
+  const s = await env.DB.prepare(
+    `SELECT s.token, s.user_id, s.student_id, s.role AS srole, s.expires_at,
+            u.role AS urole, u.sub_role, u.name AS uname, u.phone AS uphone, u.email AS uemail, u.grades AS ugrades, u.scope AS uscope, u.status AS ustatus
+     FROM sessions s LEFT JOIN users u ON u.id = s.user_id WHERE s.token = ?1`
+  ).bind(token).first();
+  if (!s || s.expires_at < now()) { if (required) fail(401, 'انتهت الجلسة، سجّل الدخول من جديد.'); return null; }
+  const [kind, phone] = String(s.srole).split('|');
+  if (kind === 'staff' || kind === 'teacher') {
+    if (!s.user_id || !s.urole || isDisabled(s.ustatus)) fail(401, 'الحساب غير مفعّل.');
+    return { token, kind, userId: s.user_id, sub: s.sub_role || '', name: s.uname, phone: s.uphone, email: s.uemail, grades: splitList(s.ugrades), rec: parse(s.uscope, {}) };
+  }
+  return { token, kind, studentId: s.student_id, phone: phone || '' };
+}
+const isDisabled = st => /disabled|موقوف|غير نشط|معطل/.test(String(st || ''));
+const parse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (_) { return d; } };
+const staffCan = (a, list) => a && a.kind === 'staff' && list.includes(a.sub);
+
+/* ---------- محاولات الدخول ---------- */
+async function tooManyFailures(env, who) {
+  const since = new Date(Date.now() - 15 * 60e3).toISOString();
+  const r = await env.DB.prepare("SELECT COUNT(*) AS c FROM audit_log WHERE action='login_fail' AND entity_id=?1 AND created_at>=?2").bind(who, since).first();
+  return (r && r.c) >= 8;
+}
+const logFail = (env, who) => env.DB.prepare("INSERT INTO audit_log (action,entity,entity_id,created_at) VALUES ('login_fail','login',?1,?2)").bind(who, now()).run();
+const audit = (env, a, action, entity, id, details) =>
+  env.DB.prepare('INSERT INTO audit_log (user_id,action,entity,entity_id,details,created_at) VALUES (?1,?2,?3,?4,?5,?6)')
+    .bind(a && a.userId || null, action, entity, String(id || ''), details ? JSON.stringify(details).slice(0, 2000) : null, now()).run();
+
+/* ---------- تحويل السجلات ---------- */
+function studentOut(r, full) {
+  const o = { _sid: r.id, id: r.id, name: r.name, grade: r.grade, stage: r.stage || '', branch: r.branch || '' };
+  if (r.section) o.section = r.section;
+  if (full) {
+    o.phone = r.parent_phone || '';
+    if (r.parent_name) o.parentName = r.parent_name;
+    if (r.parent_rel) o.parentRel = r.parent_rel;
+    if (r.parent_phone2) o.phone2 = r.parent_phone2;
+  }
+  return o;
+}
+function userOut(r, full) {
+  const rec = parse(r.scope, {});
+  if (full) return { ...rec, _sid: r.id };
+  if (r.role === 'teacher') return { _sid: r.id, name: rec.name || r.name, subject: rec.subject || '', grades: rec.grades || '', branch: rec.branch || '', status: rec.status || '' };
+  return { _sid: r.id, name: rec.name || r.name, role: r.sub_role };
+}
+function sessionPayload(a, extra = {}) {
+  if (a.kind === 'teacher') {
+    const t = a.rec || {};
+    return { role: 'teacher', name: t.name || a.name, phone: t.phone || a.phone || '', email: t.email || a.email || '', subject: t.subject || '', grades: t.grades || '', ...extra };
+  }
+  if (a.kind === 'staff') return { role: a.sub, name: (a.rec && a.rec.name) || a.name, contact: (a.rec && a.rec.contact) || a.phone || a.email || '', ...extra };
+  return { role: a.kind, ...extra };
+}
+
+/* ---------- الموجّه ---------- */
+async function api(req, env, url) {
+  const p = url.pathname.replace(/\/+$/, '');
+  const m = req.method;
+
+  if (p === '/api/status' && m === 'GET') {
+    const r = await env.DB.prepare("SELECT COUNT(*) AS c FROM users WHERE role='staff' AND sub_role='principal'").first();
+    return json({ ok: true, setup: !(r && r.c) });
+  }
+  if (p === '/api/setup' && m === 'POST') return setup(req, env);
+  if (p === '/api/login' && m === 'POST') return login(req, env);
+  if (p === '/api/logout' && m === 'POST') {
+    const a = await auth(req, env, false);
+    if (a) await env.DB.prepare('DELETE FROM sessions WHERE token=?1').bind(a.token).run();
+    return json({ ok: true });
+  }
+  if (p === '/api/public' && m === 'GET') return publicData(env);
+  if (p === '/api/data' && m === 'GET') return data(req, env);
+  if (p === '/api/password' && m === 'POST') return changePassword(req, env);
+
+  let mm;
+  if ((mm = p.match(/^\/api\/col\/(students|teachers|staff)$/)) && m === 'POST') return saveCollection(req, env, mm[1]);
+  if ((mm = p.match(/^\/api\/kv\/([a-z0-9_]+)$/)) && m === 'PUT') return saveKv(req, env, mm[1]);
+  if ((mm = p.match(/^\/api\/users\/(\d+)\/reset$/)) && m === 'POST') return resetPassword(req, env, +mm[1]);
+
+  fail(404, 'غير موجود.');
+}
+
+/* ---------- إعداد أول حساب لمدير المدرسة ---------- */
+async function setup(req, env) {
+  const b = await body(req);
+  const r = await env.DB.prepare("SELECT COUNT(*) AS c FROM users WHERE role='staff' AND sub_role='principal'").first();
+  if (r && r.c) fail(403, 'تم إعداد حساب مدير المدرسة مسبقاً.');
+  const name = String(b.name || '').trim(), contact = String(b.phone || '').trim(), pw = String(b.password || '');
+  if (!name || !contact) fail(400, 'أدخل الاسم ورقم الجوال.');
+  if (pw.length < 6) fail(400, 'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.');
+  const rec = { name, contact, role: 'principal' };
+  const ph = looksEmail(contact) ? '' : normPhone(contact), em = looksEmail(contact) ? normEmail(contact) : '';
+  const row = await env.DB.prepare("INSERT INTO users (role,sub_role,name,phone,email,pass_hash,scope,status,created_at) VALUES ('staff','principal',?1,?2,?3,?4,?5,'active',?6) RETURNING id")
+    .bind(name, ph, em, await hashPassword(pw), JSON.stringify(rec), now()).first();
+  const a = { kind: 'staff', userId: row.id, sub: 'principal', name, phone: ph, email: em, rec };
+  const token = await createSession(env, { user_id: row.id, role: 'staff' });
+  await audit(env, a, 'setup', 'users', row.id);
+  return json({ ok: true, token, session: sessionPayload(a) });
+}
+
+/* ---------- تسجيل الدخول ---------- */
+async function login(req, env) {
+  const b = await body(req);
+  const kind = b.kind;
+
+  if (kind === 'staff') {
+    const raw = String(b.contact || '').trim();
+    if (!raw) fail(400, 'أدخل رقم الجوال أو البريد.');
+    const ph = looksEmail(raw) ? '' : normPhone(raw), em = looksEmail(raw) ? normEmail(raw) : '';
+    const who = ph || em;
+    if (await tooManyFailures(env, who)) fail(429, 'محاولات كثيرة خاطئة. انتظر 15 دقيقة ثم حاول مرة أخرى.');
+    const rows = (await env.DB.prepare("SELECT * FROM users WHERE ((phone=?1 AND ?1<>'') OR (email=?2 AND ?2<>'')) AND role IN ('staff','teacher') ORDER BY CASE role WHEN 'staff' THEN 0 ELSE 1 END")
+      .bind(ph, em).all()).results || [];
+    const u = rows.find(x => !isDisabled(x.status)) || null;
+    if (!u) { await logFail(env, who); fail(401, 'الرقم غير مسجّل في المنصة. تواصل مع إدارة المدرسة.'); }
+    const pw = String(b.password || '');
+    if (!u.pass_hash) {
+      // أول دخول: يعيّن كلمة مرور جديدة
+      if (!b.newPassword) return json({ need_password: true, name: u.name });
+      if (String(b.newPassword).length < 6) fail(400, 'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.');
+      await env.DB.prepare('UPDATE users SET pass_hash=?1 WHERE id=?2').bind(await hashPassword(String(b.newPassword)), u.id).run();
+    } else if (!(await verifyPassword(pw, u.pass_hash))) {
+      await logFail(env, who);
+      fail(401, 'كلمة المرور غير صحيحة.');
+    }
+    const a = { kind: u.role === 'teacher' ? 'teacher' : 'staff', userId: u.id, sub: u.sub_role || '', name: u.name, phone: u.phone, email: u.email, rec: parse(u.scope, {}) };
+    const token = await createSession(env, { user_id: u.id, role: a.kind });
+    return json({ ok: true, token, session: sessionPayload(a) });
+  }
+
+  if (kind === 'parent' || kind === 'student') {
+    const id = normId(b.id), ph = normPhone(b.phone);
+    if (!id || !ph) fail(400, 'أدخل رقم الجلوس ورقم جوال ولي الأمر.');
+    const who = 'sid:' + id;
+    if (await tooManyFailures(env, who)) fail(429, 'محاولات كثيرة خاطئة. انتظر 15 دقيقة ثم حاول مرة أخرى.');
+    const s = await env.DB.prepare('SELECT * FROM students WHERE id=?1').bind(id).first();
+    if (!s || (ph !== s.parent_phone && ph !== s.parent_phone2) || s.status === 'disabled') {
+      await logFail(env, who);
+      fail(401, 'رقم الجلوس أو رقم الجوال غير صحيح. تأكد منهما أو راجع إدارة المدرسة.');
+    }
+    const token = await createSession(env, { student_id: s.id, role: kind, phone: kind === 'parent' ? ph : '' });
+    const st = studentOut(s, true);
+    const session = kind === 'parent'
+      ? { role: 'parent', id: s.id, phone: ph, name: s.parent_name || '' }
+      : { role: 'student', id: s.id, name: s.name, grade: s.grade, branch: s.branch || '' };
+    return json({ ok: true, token, session, student: st });
+  }
+  fail(400, 'نوع الدخول غير معروف.');
+}
+
+async function changePassword(req, env) {
+  const a = await auth(req, env);
+  if (a.kind !== 'staff' && a.kind !== 'teacher') fail(403, 'غير مسموح.');
+  const b = await body(req);
+  const u = await env.DB.prepare('SELECT pass_hash FROM users WHERE id=?1').bind(a.userId).first();
+  if (!(await verifyPassword(String(b.old || ''), u.pass_hash))) fail(400, 'كلمة المرور الحالية غير صحيحة.');
+  if (String(b.password || '').length < 6) fail(400, 'كلمة المرور الجديدة يجب أن تكون 6 أحرف أو أرقام على الأقل.');
+  await env.DB.prepare('UPDATE users SET pass_hash=?1 WHERE id=?2').bind(await hashPassword(String(b.password)), a.userId).run();
+  return json({ ok: true });
+}
+
+async function resetPassword(req, env, id) {
+  const a = await auth(req, env);
+  if (!staffCan(a, CAN.reset)) fail(403, 'إعادة تعيين كلمة المرور من صلاحية مدير المدرسة أو الوكيل الفني.');
+  await env.DB.prepare('UPDATE users SET pass_hash=NULL WHERE id=?1').bind(id).run();
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id=?1').bind(id).run();
+  await audit(env, a, 'reset_password', 'users', id);
+  return json({ ok: true });
+}
+
+/* ---------- البيانات العامة لصفحة المدرسة ---------- */
+async function publicData(env) {
+  const pub = Object.keys(KV).filter(k => KV[k].read === 'public');
+  const [kv, t] = await env.DB.batch([
+    env.DB.prepare(`SELECT key,value FROM content WHERE key IN (${pub.map((_, i) => '?' + (i + 1)).join(',')})`).bind(...pub),
+    env.DB.prepare("SELECT id,role,sub_role,name,scope FROM users WHERE role='teacher'"),
+  ]);
+  const out = {};
+  (kv.results || []).forEach(r => { out[r.key] = parse(r.value, null); });
+  return json({ kv: out, teachers: (t.results || []).map(r => userOut(r, false)) });
+}
+
+/* ---------- بيانات المستخدم بعد الدخول ---------- */
+async function data(req, env) {
+  const a = await auth(req, env);
+  const readable = Object.keys(KV).filter(k => KV[k].read === 'public' || KV[k].read === 'auth');
+  const stmts = [
+    env.DB.prepare(`SELECT key,value FROM content WHERE key IN (${readable.map((_, i) => '?' + (i + 1)).join(',')})`).bind(...readable),
+    env.DB.prepare("SELECT id,role,sub_role,name,scope FROM users WHERE role='teacher'"),
+  ];
+  const isStaff = a.kind === 'staff', isTeacher = a.kind === 'teacher';
+  if (isStaff || isTeacher) stmts.push(env.DB.prepare('SELECT * FROM students ORDER BY grade, name'));
+  else if (a.kind === 'parent') stmts.push(env.DB.prepare('SELECT * FROM students WHERE parent_phone=?1 OR parent_phone2=?1').bind(a.phone));
+  else stmts.push(env.DB.prepare('SELECT * FROM students WHERE id=?1').bind(a.studentId));
+  if (isStaff) stmts.push(env.DB.prepare("SELECT id,role,sub_role,name,scope FROM users WHERE role='staff'"));
+  const res = await env.DB.batch(stmts);
+
+  const kv = {};
+  (res[0].results || []).forEach(r => { kv[r.key] = parse(r.value, null); });
+  let students = res[2].results || [];
+  if (isTeacher && a.grades.length) students = students.filter(s => a.grades.includes(s.grade));
+  const out = {
+    session: sessionPayload(a),
+    kv,
+    teachers: (res[1].results || []).map(r => userOut(r, isStaff)),
+    students: students.map(s => studentOut(s, isStaff || a.kind === 'parent' || a.kind === 'student')),
+  };
+  if (isStaff) out.staff = (res[3].results || []).map(r => userOut(r, true));
+  if (a.kind === 'parent') out.session = { role: 'parent', id: a.studentId, phone: a.phone };
+  if (a.kind === 'student') {
+    const s = students[0];
+    out.session = s ? { role: 'student', id: s.id, name: s.name, grade: s.grade, branch: s.branch || '' } : { role: 'student', id: a.studentId };
+  }
+  return json(out);
+}
+
+/* ---------- حفظ المحتوى المشترك ---------- */
+async function saveKv(req, env, key) {
+  const a = await auth(req, env);
+  const rule = KV[key];
+  if (!rule) fail(400, 'هذا النوع من البيانات غير مدعوم بعد.');
+  const role = a.kind === 'teacher' ? 'teacher' : a.sub;
+  if (!(a.kind === 'staff' || a.kind === 'teacher') || !rule.write.includes(role)) fail(403, 'ليس لديك صلاحية تعديل هذا القسم.');
+  const b = await body(req);
+  if (b.value != null && typeof b.value !== 'string') fail(400, 'صيغة غير صحيحة.');
+  if (b.value == null) { await env.DB.prepare('DELETE FROM content WHERE key=?1').bind(key).run(); return json({ ok: true }); }
+  const value = JSON.stringify(b.value);
+  if (value.length > MAX_KV_BYTES) fail(413, 'حجم البيانات كبير جداً (الصور أو الملفات). صغّر الصورة أو الملف ثم حاول مرة أخرى.');
+  await env.DB.prepare('INSERT INTO content (key,value,updated_at) VALUES (?1,?2,?3) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at')
+    .bind(key, value, now()).run();
+  return json({ ok: true });
+}
+
+/* ---------- حفظ القوائم: الطلاب / المعلمون / الموظفون ---------- */
+async function saveCollection(req, env, col) {
+  const a = await auth(req, env);
+  if (!staffCan(a, CAN[col])) {
+    const who = { students: 'مدير المدرسة أو شؤون الطلاب أو الوكيل الفني', teachers: 'مدير المدرسة أو الوكيل الفني', staff: 'مدير المدرسة' }[col];
+    fail(403, `تعديل هذه البيانات من صلاحية ${who}.`);
+  }
+  const b = await body(req);
+  const upserts = Array.isArray(b.upserts) ? b.upserts.slice(0, 5000) : [];
+  const deletes = Array.isArray(b.deletes) ? b.deletes.slice(0, 5000).map(String) : [];
+  if (col === 'students') return saveStudents(env, a, upserts, deletes);
+  return saveUsers(env, a, col, upserts, deletes);
+}
+
+async function saveStudents(env, a, upserts, deletes) {
+  const rows = [], bad = [];
+  for (const r of upserts) {
+    const id = normId(r.id), name = String(r.name || '').trim(), grade = String(r.grade || '').trim();
+    if (!id || !name || !grade) { bad.push(r._cid || r.id || ''); continue; }
+    rows.push({
+      id, name, grade,
+      stage: String(r.stage || ''), section: String(r.section || ''), branch: String(r.branch || ''),
+      parent_name: String(r.parentName || ''), parent_rel: String(r.parentRel || ''),
+      parent_phone: normPhone(r.phone), parent_phone2: normPhone(r.phone2),
+      cid: r._cid || null,
+    });
+  }
+  const keep = rows.map(r => r.id);
+  const del = deletes.map(normId).filter(id => id && !keep.includes(id));
+  const stmts = [];
+  if (rows.length) {
+    stmts.push(env.DB.prepare(
+      `INSERT INTO students (id,name,grade,stage,section,branch,parent_name,parent_rel,parent_phone,parent_phone2,status,created_at)
+       SELECT json_extract(value,'$.id'), json_extract(value,'$.name'), json_extract(value,'$.grade'), json_extract(value,'$.stage'),
+              json_extract(value,'$.section'), json_extract(value,'$.branch'), json_extract(value,'$.parent_name'), json_extract(value,'$.parent_rel'),
+              json_extract(value,'$.parent_phone'), json_extract(value,'$.parent_phone2'), 'active', ?2
+       FROM json_each(?1) WHERE 1
+       ON CONFLICT(id) DO UPDATE SET name=excluded.name, grade=excluded.grade, stage=excluded.stage, section=excluded.section, branch=excluded.branch,
+         parent_name=excluded.parent_name, parent_rel=excluded.parent_rel, parent_phone=excluded.parent_phone, parent_phone2=excluded.parent_phone2`
+    ).bind(JSON.stringify(rows), now()));
+  }
+  if (del.length) stmts.push(env.DB.prepare('DELETE FROM students WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(del)));
+  if (stmts.length) await env.DB.batch(stmts);
+  if (rows.length || del.length) await audit(env, a, 'save', 'students', '', { upserts: rows.length, deletes: del.length });
+  return json({ ok: true, ids: rows.filter(r => r.cid).map(r => ({ cid: r.cid, sid: r.id })), skipped: bad.length });
+}
+
+async function saveUsers(env, a, col, upserts, deletes) {
+  const role = col === 'teachers' ? 'teacher' : 'staff';
+  const existing = (await env.DB.prepare('SELECT id,phone,email,sub_role FROM users WHERE role=?1').bind(role).all()).results || [];
+  const byId = new Map(existing.map(r => [String(r.id), r]));
+  const used = new Set();
+  const stmts = [], plan = [];
+
+  for (const r0 of upserts) {
+    const r = { ...r0 }; const cid = r._cid || null; delete r._sid; delete r._cid;
+    const name = String(r.name || '').trim();
+    const contact = role === 'teacher' ? String(r.phone || r.email || '') : String(r.contact || '');
+    if (!name || !contact.trim()) continue;
+    const ph = role === 'teacher' ? normPhone(r.phone) : (looksEmail(contact) ? '' : normPhone(contact));
+    const em = role === 'teacher' ? normEmail(r.email) : (looksEmail(contact) ? normEmail(contact) : '');
+    const sub = role === 'staff' ? String(r.role || '') : null;
+    if (role === 'staff' && !sub) continue;
+    // نفس الشخص: بالمعرّف، وإلا بنفس الجوال/البريد (حتى لا تضيع كلمة مروره عند التعديل)
+    let target = r0._sid != null && byId.get(String(r0._sid));
+    if (!target) target = existing.find(x => !used.has(String(x.id)) && ((ph && x.phone === ph) || (em && x.email === em)) && (role === 'teacher' || x.sub_role === sub));
+    const grades = role === 'teacher' ? String(r.grades || '') : '';
+    const subjects = role === 'teacher' ? String(r.subject || '') : '';
+    const status = String(r.status || 'active');
+    const scope = JSON.stringify(r);
+    if (target) {
+      used.add(String(target.id));
+      stmts.push(env.DB.prepare('UPDATE users SET name=?1, phone=?2, email=?3, sub_role=?4, grades=?5, subjects=?6, branch=?7, status=?8, scope=?9 WHERE id=?10')
+        .bind(name, ph, em, sub, grades, subjects, String(r.branch || ''), status, scope, target.id));
+      plan.push({ cid, sid: target.id });
+    } else {
+      stmts.push(env.DB.prepare('INSERT INTO users (role,sub_role,name,phone,email,grades,subjects,branch,status,scope,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11) RETURNING id')
+        .bind(role, sub, name, ph, em, grades, subjects, String(r.branch || ''), status, scope, now()));
+      plan.push({ cid, sid: null, idx: stmts.length - 1 });
+    }
+  }
+  const del = deletes.filter(id => byId.has(String(id)) && !used.has(String(id)));
+  if (role === 'staff') {
+    // لا بد أن يبقى مدير مدرسة واحد على الأقل
+    const after = existing.filter(x => !del.includes(String(x.id))).map(x => x.sub_role);
+    const principalsLeft = after.filter(s => s === 'principal').length + upserts.filter(u => !u._sid && u.role === 'principal').length;
+    const demoted = upserts.filter(u => u._sid && byId.get(String(u._sid)) && byId.get(String(u._sid)).sub_role === 'principal' && u.role !== 'principal').length;
+    if (principalsLeft - demoted < 1) fail(400, 'لا يمكن حذف آخر حساب لمدير المدرسة.');
+    if (del.includes(String(a.userId))) fail(400, 'لا يمكنك حذف حسابك وأنت مسجل الدخول به.');
+  }
+  if (del.length) {
+    stmts.push(env.DB.prepare('DELETE FROM sessions WHERE user_id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(del.map(Number))));
+    stmts.push(env.DB.prepare('DELETE FROM users WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(del.map(Number))));
+  }
+  const res = stmts.length ? await env.DB.batch(stmts) : [];
+  const ids = plan.filter(x => x.cid).map(x => ({ cid: x.cid, sid: x.sid != null ? x.sid : ((res[x.idx].results || [])[0] || {}).id }));
+  if (stmts.length) await audit(env, a, 'save', col, '', { upserts: plan.length, deletes: del.length });
+  return json({ ok: true, ids });
+}
