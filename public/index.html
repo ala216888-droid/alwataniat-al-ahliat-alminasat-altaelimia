@@ -4259,7 +4259,7 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  let stT=0;function status(t,kind){st.textContent=t;st.className='show '+(kind||'');clearTimeout(stT);if(kind!=='busy')stT=setTimeout(()=>st.className='',kind==='err'?6000:1800)}
 
  async function call(path,opt){opt=opt||{};const h={'content-type':'application/json'};const t=token();if(t)h.authorization='Bearer '+t;
-  let r;const ac=typeof AbortController!=='undefined'?new AbortController():null;const tm=ac?setTimeout(()=>ac.abort(),opt.timeout||30000):0;
+  let r;const ac=typeof AbortController!=='undefined'?new AbortController():null;const tm=ac?setTimeout(()=>ac.abort(),opt.timeout||((opt.method||'GET')==='GET'?30000:180000)):0;
   try{r=await fetch(API+path,{method:opt.method||'GET',headers:h,body:opt.body!==undefined?JSON.stringify(opt.body):undefined,signal:ac?ac.signal:undefined})}catch(e){clearTimeout(tm);setOffline(true);const er=new Error('تعذر الاتصال بالسيرفر. تحقق من الإنترنت.');er.net=true;throw er}
   clearTimeout(tm);setOffline(false);let d={};try{d=await r.json()}catch(_){}
   if(!r.ok){const er=new Error(d.error||'حدث خطأ، حاول مرة أخرى.');er.status=r.status;if(r.status===401&&t&&path!=='/login')sessionExpired();throw er}
@@ -4575,11 +4575,11 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
   try{if(document.body.classList.contains('on-landing'))enterPlatform('home');else rerender()}catch(_){rerender()}
   startItems(bc.session)}
  let offlineMode=false,resuming=false;
- function setOffline(v){if(v===offlineMode)return;offlineMode=v;offBanner();if(!v)setTimeout(resume,300)}
+ function setOffline(v){if(v===offlineMode){if(!v)offBanner();return}offlineMode=v;offBanner();if(!v)setTimeout(resume,300)}
  async function resume(){if(resuming||!token()||!ready)return;resuming=true;try{
-   const p=pendList();for(const k of p){if(IKSET.has(k))iqueue(k);else await flush(k)}
+   const p=pendList();for(const k of p){delete denied[k];if(IKSET.has(k)){clearTimeout(itimers[k]);await iflush(k)}else{clearTimeout(timers[k]);await flush(k)}}
    if(offlineMode||!snap.wataniya_teachers_v1)await loadAll();else poll()}catch(_){}finally{resuming=false}}
- window.addEventListener('online',()=>{offlineMode=false;resume()});
+ window.addEventListener('online',()=>{offlineMode=false;offBanner();if(pendList().length)status('جارٍ إرسال تعديلاتك…','busy');resume();setTimeout(resume,4000);setTimeout(resume,12000)});
  window.addEventListener('offline',()=>{offlineMode=true;offBanner()});
  setInterval(()=>{if((offlineMode||pendList().length)&&token()&&navigator.onLine!==false){call('/status',{timeout:8000}).then(()=>resume()).catch(()=>{})}},20000);
  const offEl=document.createElement('div');offEl.id='cl-off';
