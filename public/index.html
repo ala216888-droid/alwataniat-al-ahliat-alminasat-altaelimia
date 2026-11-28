@@ -14,6 +14,23 @@ window.alert=function(m){toast(String(m==null?'':m))};window.confirm=function(){
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@800&display=swap" rel="stylesheet">
 <title>المدرسة الوطنية الأهلية | المنصة التعليمية</title>
+<meta name="description" content="المنصة التعليمية الرسمية للمدرسة الوطنية الأهلية — متابعة الطلاب والدرجات والحضور والدروس، تجمع الطالب والمعلم وولي الأمر والإدارة في مكان واحد."/>
+<meta name="theme-color" content="#5A1C5E"/>
+<link rel="icon" type="image/png" href="favicon.png"/>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="المدرسة الوطنية الأهلية"/>
+<meta property="og:title" content="المدرسة الوطنية الأهلية | المنصة التعليمية"/>
+<meta property="og:description" content="نصنع جيلاً ... نبني وطناً — منصة المدرسة للطلاب والمعلمين وأولياء الأمور والإدارة."/>
+<meta property="og:image" content="https://wataniya-school.ala216888.workers.dev/og.jpg"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:url" content="https://wataniya-school.ala216888.workers.dev/"/>
+<meta property="og:locale" content="ar_AR"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="https://wataniya-school.ala216888.workers.dev/og.jpg"/>
+
 <style>
 :root{
  --purple:#84298A;--purple-dark:#5A1C5E;--orange:#F3A04A;--gold:#B28A48;--deep-green:#84298A;
@@ -3914,7 +3931,7 @@ body.role-admin #tres,body.role-admin #sup-results>.form-grid,body.role-admin #s
   const need=g=>resultSubjects(g).length;
   box.innerHTML=`<div class="ap-kpis"><div><b>${cnt('pending')}</b><small>بانتظار الاعتماد</small></div><div><b>${cnt('approved')}</b><small>معتمدة ومنشورة</small></div><div><b>${cnt('rejected')}</b><small>مرفوضة</small></div></div>
   <div class="ap-tabs">${[['pending','بانتظار الاعتماد'],['approved','المعتمدة'],['all','الكل']].map(([k,n])=>`<button type="button" class="${tab===k?'on':''}" data-apt="${k}">${n}</button>`).join('')}</div>`+
-  (keys.length?keys.map(k=>{const [g,pr]=k.split('|'),rows=groups[k],pend=rows.filter(o=>o.x.status==='pending');return `<div class="ap-group"><div class="ap-gh"><div><b>الصف ${esc(g)} — ${esc(window.periodLabel?periodLabel(pr):pr)}</b><small>${rows.length} ${rows.length>10||rows.length<3?'طالب':'طلاب'}${pend.length?` · ${pend.length} بانتظار الاعتماد`:''}</small></div>${ap&&pend.length>1?`<button type="button" class="ap-all" data-apall="${esc(k)}">✓ اعتماد الكل (${pend.length})</button>`:''}</div>${rows.map(({x,i})=>{const n=(x.marks||[]).length,full=n>=need(g);return `<div class="ap-row"><div class="nm"><b>${esc(x.name)}</b><small>رقم الجلوس ${esc(x.identifier)} · ${esc(x.result||'')}</small></div><span class="cm ${full?'':'miss'}">${full?'المواد مكتملة':`رُصدت ${n} من ${need(g)}`}</span><button type="button" class="v" data-apv="${i}">عرض</button>${x.status==='pending'?(ap?`<button type="button" class="ok" onclick="approveStudentResult(${i},true)">اعتماد</button><button type="button" class="no" onclick="approveStudentResult(${i},false)">رفض</button>`:''):`<span class="ap-st ${x.status}">${x.status==='approved'?'✓ معتمدة':'مرفوضة'}</span>`}</div>`}).join('')}</div>`}).join(''):`<p class="muted-note">${tab==='pending'?'لا توجد نتائج بانتظار الاعتماد.':'لا توجد نتائج.'}</p>`)+
+  (keys.length?(tab!=='pending'&&keys.length>24?`<p class="muted-note">يظهر آخر 24 مجموعة (صف/فترة) من ${keys.length}.</p>`:'')+keys.slice(tab==='pending'?0:-24).map(k=>{const [g,pr]=k.split('|'),rows=groups[k],pend=rows.filter(o=>o.x.status==='pending');return `<div class="ap-group"><div class="ap-gh"><div><b>الصف ${esc(g)} — ${esc(window.periodLabel?periodLabel(pr):pr)}</b><small>${rows.length} ${rows.length>10||rows.length<3?'طالب':'طلاب'}${pend.length?` · ${pend.length} بانتظار الاعتماد`:''}</small></div>${ap&&pend.length>1?`<button type="button" class="ap-all" data-apall="${esc(k)}">✓ اعتماد الكل (${pend.length})</button>`:''}</div>${rows.map(({x,i})=>{const n=(x.marks||[]).length,full=n>=need(g);return `<div class="ap-row"><div class="nm"><b>${esc(x.name)}</b><small>رقم الجلوس ${esc(x.identifier)} · ${esc(x.result||'')}</small></div><span class="cm ${full?'':'miss'}">${full?'المواد مكتملة':`رُصدت ${n} من ${need(g)}`}</span><button type="button" class="v" data-apv="${i}">عرض</button>${x.status==='pending'?(ap?`<button type="button" class="ok" onclick="approveStudentResult(${i},true)">اعتماد</button><button type="button" class="no" onclick="approveStudentResult(${i},false)">رفض</button>`:''):`<span class="ap-st ${x.status}">${x.status==='approved'?'✓ معتمدة':'مرفوضة'}</span>`}</div>`}).join('')}</div>`}).join(''):`<p class="muted-note">${tab==='pending'?'لا توجد نتائج بانتظار الاعتماد.':'لا توجد نتائج.'}</p>`)+
   (cnt('pending')&&!ap?'<p class="muted-note">اعتماد الدرجات من صلاحية قسم شؤون الطلاب ومدير المدرسة.</p>':'')};
  document.addEventListener('click',e=>{const t=e.target.closest('[data-apt]');if(t){tab=t.dataset.apt;renderResultApprovals();return}
   const v=e.target.closest('[data-apv]');if(v){const x=readStore(KEY)[+v.dataset.apv];let m=$('ap-modal');if(!m){m=document.createElement('div');m.id='ap-modal';m.className='qp-modal';document.body.appendChild(m);m.onclick=ev=>{if(ev.target===m||ev.target.closest('.qp-x'))m.hidden=true}}m.innerHTML=`<div class="qp-box" style="width:min(780px,100%)"><button type="button" class="qp-x">×</button>${officialForm(x,{noPrint:true})}</div>`;m.hidden=false;try{fitOfficialForms()}catch(_){}return}
@@ -4007,6 +4024,83 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  try{if(!localStorage.getItem('wataniya_parents_seed_v1')){const a=readStore(RK);const nm={'55':'علي أحمد','9':'محمد سالم','31':'خالد يوسف','12':'عبدالله ناصر'};a.forEach(x=>{if(nm[x.id]&&!x.parentName){x.parentName=nm[x.id];x.parentRel='الأب'}});writeStore(RK,a);localStorage.setItem('wataniya_parents_seed_v1','1')}}catch(_){}
 })();
 </script>
+<style id="v83-styles">
+#sa-list-panel .sa-lh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#sa-list-panel .sa-lh h3{margin:0}#sa-list-panel .sa-cnt{background:#F5EAF6;color:#84298A;border-radius:20px;padding:3px 12px;font-weight:800;font-size:13px}
+#sa-q{width:100%;box-sizing:border-box;border:1.5px solid #E3CFE6;border-radius:12px;padding:10px 12px;font:600 14px Tajawal,sans-serif;margin-bottom:10px}
+#sa-list-panel .att-controls{margin:0 0 10px}
+#sa-table button{border:0;border-radius:9px;padding:6px 10px;font-weight:800;font-size:12.5px;cursor:pointer;margin:2px}
+#sa-table button[onclick^="removeStudent"],#sa-table button.del{background:#fdeaea;color:#B3141C}
+@media(max-width:700px){
+ #sa-list-panel .table-wrap{overflow:visible!important;border:0!important;box-shadow:none!important;background:transparent!important}
+ #sa-list-panel table{min-width:0!important;width:100%!important;border-collapse:separate}
+ #sa-list-panel table thead{display:none}
+ #sa-table tr{display:grid!important;grid-template-columns:1fr auto;column-gap:10px;row-gap:2px;padding:11px 12px;border:1.5px solid #EFE6F2;border-radius:14px;margin-bottom:8px;background:#fff}
+ #sa-table td{padding:0!important;border:0!important;text-align:right!important;font-size:13px;color:#6b5f78;font-weight:700;grid-column:1}
+ #sa-table td:nth-child(1){font-size:15px;color:#2A2233;font-weight:800}
+ #sa-table td:nth-child(2)::before{content:'رقم الجلوس: '}
+ #sa-table td:nth-child(3)::before{content:'جوال ولي الأمر: '}
+ #sa-table td:nth-child(4)::before{content:'الصف: '}
+ #sa-table td:nth-child(5)::before{content:'الفرع: '}
+ #sa-table td:last-child{grid-column:2;grid-row:1/span 5;display:flex;flex-direction:column;justify-content:center;gap:6px}
+ #sa-table td:last-child::before{content:none}
+ #sa-table td input,#sa-table td select{width:100%;box-sizing:border-box}
+ #sa-table .empty-row{grid-column:1/-1}
+}
+</style>
+<script id="v83-script">
+(function(){
+ const $=id=>document.getElementById(id);
+ function arrange(){const page=$('students-admin');if(!page)return;const tw=page.querySelector('.table-wrap');if(!tw)return;
+  let p=$('sa-list-panel');
+  if(!p){p=document.createElement('div');p.className='panel';p.id='sa-list-panel';p.innerHTML='<div class="sa-lh"><h3>قائمة الطلاب</h3><span class="sa-cnt" id="sa-cnt"></span></div><input id="sa-q" placeholder="بحث بالاسم أو رقم الجلوس أو الجوال">';
+   const first=page.querySelector('.panel');first.after(p);const ctr=page.querySelector('.att-controls');if(ctr)p.appendChild(ctr);p.appendChild(tw)}
+  filter()}
+ function filter(){const q=($('sa-q')?.value||'').trim();const rows=[...document.querySelectorAll('#sa-table tr')];let n=0;
+  rows.forEach(r=>{if(r.querySelector('.empty-row'))return;const ok=!q||r.textContent.includes(q);r.style.display=ok?'':'none';if(ok)n++});
+  const c=$('sa-cnt');if(c)c.textContent=(window.nStudents?nStudents(n):n)}
+ document.addEventListener('input',e=>{if(e.target.id==='sa-q')filter()});
+ const _p=window.paintPage;window.paintPage=function(id){_p.apply(this,arguments);if(id==='students-admin')setTimeout(arrange,0)};
+ const t=setInterval(()=>{const tb=$('sa-table');if(tb){clearInterval(t);new MutationObserver(()=>filter()).observe(tb,{childList:true})}},500);
+})();
+</script>
+<style id="v84-styles">
+.rf-bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.rf-bar select,.rf-bar input{flex:1;min-width:140px;border:1.5px solid #E3CFE6;border-radius:12px;padding:10px;font:600 14px Tajawal,sans-serif;background:#fff}
+.rf-note{background:#FBF6FB;border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;color:#6b5f78;margin:6px 0 12px}
+</style>
+<script id="v84-script">
+(function(){
+ const K='wataniya_published_results',ORDER=['شهر سبتمبر','شهر أكتوبر','شهر نوفمبر','شهر ديسمبر','نصف العام','شهر فبراير','شهر مارس','شهر أبريل','شهر مايو','آخر العام'];
+ let fg='',fp='',fq='';const LIMIT=60;
+ const _r=window.renderResultsPage;
+ window.renderResultsPage=function(){
+  let role='';try{role=currentRole()}catch(_){}
+  if(role!=='admin')return _r.apply(this,arguments);
+  const all=readStore(K);
+  const AG=(typeof allGrades!=='undefined'&&Array.isArray(allGrades))?allGrades:[];let grades=AG.filter(g=>all.some(x=>x.grade===g));[...new Set(all.map(x=>x.grade))].forEach(g=>{if(g&&!grades.includes(g))grades.push(g)});
+  const periods=ORDER.filter(p=>all.some(x=>x.period===p));
+  if(!grades.includes(fg))fg=grades[0]||'';if(fp&&!periods.includes(fp))fp='';if(!fp)fp=periods[periods.length-1]||'';
+  const q=fq.trim();
+  const list=all.filter(x=>(q||!fg||x.grade===fg)&&(!fp||x.period===fp)&&(!q||String(x.name||'').includes(q)||String(x.identifier||'')===q));
+  const shown=list.slice(0,LIMIT);
+  const rs=window.readStore;window.readStore=function(k){return k===K?shown.slice():rs.apply(this,arguments)};
+  try{_r.apply(this,arguments)}finally{window.readStore=rs}
+  const box=document.getElementById('published-results');if(!box)return;
+  const pend=all.filter(x=>x.status==='pending').length;
+  const h=[...box.querySelectorAll('h3')].find(x=>/جميع النتائج/.test(x.textContent));if(h)h.textContent=`جميع النتائج — ${all.length}${pend?` (${pend} بانتظار الاعتماد)`:''}`;
+  const bar=document.createElement('div');bar.className='rf-bar';
+  bar.innerHTML=`<select id="rf-g">${grades.map(g=>`<option ${g===fg?'selected':''}>${esc(g)}</option>`).join('')||'<option value="">لا توجد نتائج</option>'}</select><select id="rf-p">${periods.map(p=>`<option ${p===fp?'selected':''}>${esc(window.periodLabel?periodLabel(p):p)}</option>`).join('')}</select><input id="rf-q" placeholder="بحث باسم الطالب أو رقم الجلوس" value="${esc(fq)}">`;
+  const head=h?h.parentElement:null;if(head&&head.parentElement===box)head.after(bar);else box.prepend(bar);
+  if(!list.length){const n=document.createElement('div');n.className='rf-note';n.textContent=q?'لا توجد نتائج مطابقة للبحث في هذه الفترة.':'لا توجد نتائج لهذا الصف في هذه الفترة.';bar.after(n)}
+  if(q){const g=bar.querySelector('#rf-g');if(g)g.disabled=true}
+  if(list.length>LIMIT){const n=document.createElement('div');n.className='rf-note';n.textContent=`يظهر أول ${LIMIT} من ${list.length} نتيجة — استخدم البحث لإيجاد طالب.`;bar.after(n)}
+  // قيم الفترات بالاسم الأصلي
+  [...bar.querySelectorAll('#rf-p option')].forEach((o,i)=>o.value=periods[i]);
+ };
+ document.addEventListener('change',e=>{if(e.target.id==='rf-g'){fg=e.target.value;renderResultsPage()}if(e.target.id==='rf-p'){fp=e.target.value;renderResultsPage()}});
+ let t=0;document.addEventListener('input',e=>{if(e.target.id!=='rf-q')return;fq=e.target.value;clearTimeout(t);t=setTimeout(()=>{renderResultsPage();const i=document.getElementById('rf-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},300)});
+})();
+</script>
 <script id="cloud-script">
 /* ===== الربط بالسيرفر (Cloudflare D1) — المرحلة 1 =====
    يعمل فقط عند فتح المنصة من رابطها على الإنترنت. عند فتح الملف من الجهاز تبقى المنصة كما هي. */
@@ -4061,7 +4155,7 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
    rawSet('wataniya_staff_v1',d.staff||[]);snap.wataniya_staff_v1=clone(d.staff||[]);
   }else{rawSet('wataniya_teachers_v1',d.teachers||[]);rawSet('wataniya_students_v1',[]);rawSet('wataniya_staff_v1',[])}
   const kv=d.kv||{};KVS.forEach(k=>{if(typeof kv[k]==='string'){rawSetStr(k,kv[k]);snap[k]=kv[k]}else delete snap[k]});
-  try{if(!localStorage.getItem('wataniya_cloud_clean_v1')){LOCAL_DEMO.forEach(k=>rawSet(k,[]));muted++;_si.call(localStorage,'wataniya_cloud_clean_v1','1');muted--}}catch(_){}
+  try{if(!localStorage.getItem('wataniya_cloud_clean_v2')){LOCAL_DEMO.forEach(k=>{if(!IKSET.has(k))rawSet(k,[])});muted++;_si.call(localStorage,'wataniya_cloud_clean_v2','1');muted--}}catch(_){}
  }
 
  function rerender(){try{fillLandingPublic()}catch(_){}
@@ -4069,13 +4163,20 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
   try{applyRole()}catch(_){}
   const v=document.querySelector('.view.active');try{paintPage(v?v.id:'home')}catch(_){}}
 
- async function loadAll(){const d=await call('/data');setAppSession(d.session);applyData(d,true);ready=true;rerender();return d}
+ async function loadAll(){const d=await call('/data');setAppSession(d.session);applyData(d,true);ready=true;rerender();startItems(d.session);return d}
 
- function sessionExpired(){try{_ri.call(localStorage,TK)}catch(_){}ready=false;setAppSession(null);applyData({teachers:[]},false);document.body.classList.add('on-landing');rerender();status('انتهت الجلسة، سجّل الدخول من جديد.','err')}
+ function sessionExpired(){try{_ri.call(localStorage,TK)}catch(_){}ready=false;stopItems();setAppSession(null);applyData({teachers:[]},false);document.body.classList.add('on-landing');rerender();status('انتهت الجلسة، سجّل الدخول من جديد.','err')}
 
  /* ---------- المزامنة عند الحفظ ---------- */
- Storage.prototype.setItem=function(k,v){_si.call(this,k,v);if(this===localStorage&&!muted&&ready&&(COLS[k]||KVSET.has(k)))queue(k)};
- Storage.prototype.removeItem=function(k){_ri.call(this,k);if(this===localStorage&&!muted&&ready&&KVSET.has(k))queue(k)};
+ /* بيانات المرحلة 2: تُحفظ في الذاكرة + IndexedDB بدل localStorage (حجمها كبير) وتُزامن مع السيرفر */
+ const IK=['wataniya_published_results','wataniya_student_records_v1','wataniya_class_log_v1','wataniya_exam_archive_v1','wataniya_att_batches_v1','wataniya_homework_v1','wataniya_hw_subs_v1','wataniya_messages_v1','wataniya_social_cases_v1','wataniya_exam_attempts_v1','wataniya_curriculum_books','wataniya_student_stars_v1','wataniya_student_activity_v1'];
+ const IKSET=new Set(IK),MAPK=new Set(['wataniya_student_stars_v1','wataniya_student_activity_v1']);
+ const MEM={},SNAPI={},itimers={};let itemsSince='',itemsReady=false,readableKeys=new Set(IK);
+ IK.forEach(k=>{try{_ri.call(localStorage,k)}catch(_){}});
+ const _gi=Storage.prototype.getItem;
+ Storage.prototype.getItem=function(k){if(this===localStorage&&IKSET.has(k))return MEM[k]===undefined?null:MEM[k];return _gi.call(this,k)};
+ Storage.prototype.setItem=function(k,v){if(this===localStorage&&IKSET.has(k)){MEM[k]=String(v);if(!muted&&itemsReady)iqueue(k);return}_si.call(this,k,v);if(this===localStorage&&!muted&&ready&&(COLS[k]||KVSET.has(k)))queue(k)};
+ Storage.prototype.removeItem=function(k){if(this===localStorage&&IKSET.has(k)){delete MEM[k];if(!muted&&itemsReady)iqueue(k);return}_ri.call(this,k);if(this===localStorage&&!muted&&ready&&KVSET.has(k))queue(k)};
  function queue(k){if(denied[k]&&Date.now()<denied[k])return;clearTimeout(timers[k]);timers[k]=setTimeout(()=>flush(k),500)}
  const stable=o=>JSON.stringify(o,Object.keys(o||{}).filter(x=>x!=='_cid'&&x!=='_sid').sort());
  let cidN=0;const newCid=()=>'c'+Date.now().toString(36)+(cidN++);
@@ -4119,6 +4220,86 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
   denied[k]=Date.now()+30000;
   if(snap[k]!==undefined){KVSET.has(k)?rawSetStr(k,snap[k]):rawSet(k,clone(snap[k]));rerender()}}
 
+
+ /* ---------- مزامنة بيانات المرحلة 2 ---------- */
+ const memGet=k=>{try{const v=MEM[k];return v==null?(MAPK.has(k)?{}:[]):JSON.parse(v)}catch(_){return MAPK.has(k)?{}:[]}};
+ const memSet=(k,v)=>{MEM[k]=JSON.stringify(v)};
+ const strip=o=>{if(!o||typeof o!=='object')return o;const c={...o};delete c._sid;delete c._cid;return c};
+ const st2=o=>JSON.stringify(strip(o));
+ const uid2=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+ function iqueue(k){if(!readableKeys.has(k))return;if(denied[k]&&Date.now()<denied[k])return;clearTimeout(itimers[k]);itimers[k]=setTimeout(()=>iflush(k),600)}
+ // دمج دفعة كاملة مرة واحدة لكل نوع (سريع حتى مع آلاف السجلات)
+ function mergeBatch(list){
+  const byK={};list.forEach(x=>{(byK[x.k]=byK[x.k]||[]).push(x)});
+  Object.keys(byK).forEach(k=>{
+   const loc=memGet(k);
+   if(MAPK.has(k)){const sn=SNAPI[k]||(SNAPI[k]={});
+    byK[k].forEach(({id,d,del})=>{const changed=sn[id]!==undefined&&loc[id]!==undefined&&st2(loc[id])!==st2(sn[id]);
+     if(del){if(!changed)delete loc[id];delete sn[id]}else{if(!changed)loc[id]=d;sn[id]=JSON.parse(JSON.stringify(d))}});
+    memSet(k,loc);return}
+   const sn=SNAPI[k]||(SNAPI[k]=[]);
+   const li=new Map(),si=new Map();loc.forEach((x,i)=>{if(x&&x._sid!=null)li.set(String(x._sid),i)});sn.forEach((x,i)=>{if(x&&x._sid!=null)si.set(String(x._sid),i)});
+   const dropL=new Set(),dropS=new Set();
+   byK[k].forEach(({id,d,del})=>{id=String(id);const a=li.get(id),b=si.get(id);
+    const changed=a!==undefined&&b!==undefined&&!dropL.has(a)&&st2(loc[a])!==st2(sn[b]);
+    if(del){if(a!==undefined&&!changed)dropL.add(a);if(b!==undefined)dropS.add(b);return}
+    const item={...d,_sid:id};
+    if(b!==undefined&&!dropS.has(b))sn[b]=JSON.parse(JSON.stringify(item));else{si.set(id,sn.length);sn.push(JSON.parse(JSON.stringify(item)))}
+    if(!changed){if(a!==undefined&&!dropL.has(a))loc[a]=item;else{li.set(id,loc.length);loc.push(item)}}});
+   const L=dropL.size?loc.filter((_,i)=>!dropL.has(i)):loc;if(dropS.size)SNAPI[k]=sn.filter((_,i)=>!dropS.has(i));
+   memSet(k,L)})}
+ async function itemsPull(){
+  const d=await call('/items?since='+encodeURIComponent(itemsSince));
+  readableKeys=new Set(d.keys||IK);
+  if(!itemsSince){IK.forEach(k=>{MEM[k]=JSON.stringify(MAPK.has(k)?{}:[]);SNAPI[k]=MAPK.has(k)?{}:[]})}
+  let ps=null;try{ps=JSON.parse(_gi.call(localStorage,'wataniya_parent_session_v1')||'null')}catch(_){}
+  const fix=(k,dd)=>{if(ps&&ps.phone&&k==='wataniya_published_results'&&!dd.parentPhone)return{...dd,parentPhone:ps.phone};return dd};
+  mergeBatch([...(d.items||[]).map(x=>({k:x.k,id:x.id,d:fix(x.k,x.d||{})})),...(d.deleted||[]).map(x=>({k:x.k,id:x.id,del:true}))]);
+  itemsSince=new Date(Date.parse(d.now)-5000).toISOString();
+  itemsReady=true;saveCache();
+  return (d.items||[]).length+(d.deleted||[]).length}
+ async function iflush(k){
+  if(!itemsReady)return;
+  const loc=memGet(k);let tagged=false;const ops=[];
+  if(MAPK.has(k)){const sn=SNAPI[k]||{};
+   Object.keys(loc).forEach(id=>{if(sn[id]===undefined||st2(sn[id])!==st2(loc[id]))ops.push({k,id,d:strip(loc[id])})});
+   Object.keys(sn).forEach(id=>{if(loc[id]===undefined)ops.push({k,id,del:true})})}
+  else{const sn=SNAPI[k]||[];const pm=new Map(sn.filter(x=>x&&x._sid!=null).map(x=>[String(x._sid),x]));
+   const cur=new Set(loc.filter(x=>x&&x._sid!=null).map(x=>String(x._sid)));
+   loc.forEach((r,i)=>{if(r&&typeof r==='object'&&r._sid==null){const p=sn[i];if(p&&p._sid!=null&&!cur.has(String(p._sid))&&pm.has(String(p._sid))){r._sid=p._sid;cur.add(String(p._sid))}else r._sid=uid2();tagged=true}});
+   loc.forEach(r=>{if(!r||typeof r!=='object')return;const p=pm.get(String(r._sid));if(!p||st2(p)!==st2(r))ops.push({k,id:String(r._sid),d:strip(r)})});
+   pm.forEach((_,id)=>{if(!cur.has(id))ops.push({k,id,del:true})})}
+  if(tagged){muted++;try{memSet(k,loc)}finally{muted--}}
+  if(!ops.length)return;
+  status('جارٍ الحفظ…','busy');
+  // تقسيم الإرسال على دفعات صغيرة
+  const chunks=[];let cur=[],size=0;ops.forEach(o=>{const z=JSON.stringify(o).length;if(cur.length&&(size+z>1200000||cur.length>=120)){chunks.push(cur);cur=[];size=0}cur.push(o);size+=z});if(cur.length)chunks.push(cur);
+  try{for(const c of chunks){await call('/items',{method:'POST',body:{ops:c}});
+    c.forEach(o=>{if(MAPK.has(k)){const sn=SNAPI[k]||(SNAPI[k]={});if(o.del)delete sn[o.id];else sn[o.id]=JSON.parse(JSON.stringify(o.d))}
+     else{const sn=SNAPI[k]||(SNAPI[k]=[]);const i=sn.findIndex(x=>String(x._sid)===String(o.id));if(o.del){if(i>=0)sn.splice(i,1)}else{const it={...JSON.parse(JSON.stringify(o.d)),_sid:o.id};if(i>=0)sn[i]=it;else sn.push(it)}}})}
+   status('تم الحفظ ✓','ok');saveCache()}
+  catch(e){if(e.net){status('لم يُحفظ: لا يوجد اتصال. سيُعاد المحاولة تلقائياً.','err');clearTimeout(itimers[k]);itimers[k]=setTimeout(()=>iflush(k),10000);return}
+   status(e.message,'err');if(e.status===401)return;denied[k]=Date.now()+30000;
+   // إرجاع البيانات كما هي في السيرفر
+   muted++;try{memSet(k,JSON.parse(JSON.stringify(SNAPI[k]||(MAPK.has(k)?{}:[]))))}finally{muted--}rerender()}}
+
+ /* ---------- ذاكرة الجهاز (IndexedDB) لتسريع الفتح ---------- */
+ let cacheKey='',cacheT=0;
+ function idb(){return new Promise((ok,no)=>{try{const r=indexedDB.open('wataniya_cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}})}
+ async function idbGet(key){try{const db=await idb();return await new Promise(ok=>{const t=db.transaction('c').objectStore('c').get(key);t.onsuccess=()=>ok(t.result||null);t.onerror=()=>ok(null)})}catch(_){return null}}
+ async function idbPut(key,val){try{const db=await idb();await new Promise(ok=>{const t=db.transaction('c','readwrite');t.objectStore('c').put(val,key);t.oncomplete=ok;t.onerror=ok})}catch(_){}}
+ async function idbClear(){try{const db=await idb();await new Promise(ok=>{const t=db.transaction('c','readwrite');t.objectStore('c').clear();t.oncomplete=ok;t.onerror=ok})}catch(_){}}
+ function saveCache(){if(!cacheKey)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const mem={};IK.forEach(k=>{if(MEM[k]!==undefined)mem[k]=MEM[k]});idbPut(cacheKey,{since:itemsSince,mem,snap:SNAPI})},800)}
+ async function loadCache(){if(!cacheKey)return false;const c=await idbGet(cacheKey);if(!c||!c.since)return false;IK.forEach(k=>{if(c.mem&&c.mem[k]!==undefined)MEM[k]=c.mem[k]});Object.assign(SNAPI,c.snap||{});itemsSince=c.since;itemsReady=true;return true}
+ async function startItems(session){
+  cacheKey='u:'+JSON.stringify([session&&session.role,session&&(session.id||session.contact||session.phone||session.name)]);
+  const had=await loadCache();if(had)rerender();
+  try{const n=await itemsPull();if(n||!had)rerender()}catch(e){if(!had)status(e.message,'err')}}
+ function stopItems(){itemsReady=false;itemsSince='';cacheKey='';IK.forEach(k=>{delete MEM[k];delete SNAPI[k]});idbClear()}
+ // تحديث دوري: كل دقيقة وعند الرجوع للصفحة (بدون إعادة رسم أثناء الكتابة)
+ let pulling=false;async function poll(){if(!itemsReady||pulling||document.hidden)return;pulling=true;try{const n=await itemsPull();if(n){const a=document.activeElement;if(!a||!/INPUT|TEXTAREA|SELECT/.test(a.tagName))rerender()}}catch(_){}finally{pulling=false}}
+ setInterval(poll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+
  /* ---------- نافذة الدخول ---------- */
  const css=document.createElement('style');css.id='cloud-styles';css.textContent=`
  .cloud .lg-form,.cloud .lg-admin-pick{display:none!important}
@@ -4126,6 +4307,12 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  .cl-form label{display:grid;gap:5px;font-weight:800;font-size:13.5px;color:#4a3f57}
  .cl-form input{border:1.5px solid #E3CFE6;border-radius:12px;padding:11px 12px;font:600 15px Tajawal,sans-serif;width:100%;box-sizing:border-box}
  .cl-form input:focus{outline:none;border-color:#84298A;box-shadow:0 0 0 3px #84298A22}
+ .cl-ph,.cl-pwbox{position:relative;display:block}
+ .cl-ph input{direction:ltr;text-align:left;padding-left:62px!important;letter-spacing:.5px}
+ .cl-ph .cc{position:absolute;left:1px;top:1px;bottom:1px;width:52px;display:flex;align-items:center;justify-content:center;background:#F5EAF6;color:#5A1C5E;font:800 14px Tajawal,sans-serif;border-radius:11px 0 0 11px;direction:ltr;pointer-events:none}
+ .cl-pwbox input{padding-left:46px!important}
+ .cl-eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:transparent;color:#84298A;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:10px}
+ .cl-eye:hover{background:#F5EAF6}.cl-eye svg{width:20px;height:20px}
  .cl-form button[type=submit]{border:0;border-radius:12px;padding:12px;background:#84298A;color:#fff;font:800 15px Tajawal,sans-serif;cursor:pointer}
  .cl-form button[disabled]{opacity:.6}
  .cl-form .cl-msg{min-height:18px;font-weight:800;font-size:13px;color:#B3141C}.cl-form .cl-msg.ok{color:#137A3E}
@@ -4136,11 +4323,20 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  .cl-acc button{border:0;border-radius:12px;padding:10px 14px;background:#84298A;color:#fff;font:800 13.5px Tajawal,sans-serif;cursor:pointer}`;
  document.head.appendChild(css);
 
+
+ const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+ const EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.4 0-10-7-10-7a18.5 18.5 0 0 1 5.1-5.9M9.9 5.2A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M2 2l20 20"/></svg>';
+ const PH=n=>`<span class="cl-ph"><span class="cc">&#x202A;+967&#x202C;</span><input name="${n}" inputmode="numeric" autocomplete="tel" maxlength="14" placeholder="7xxxxxxxx"></span>`;
+ const PW=(n,ac)=>`<span class="cl-pwbox"><input name="${n}" type="password" autocomplete="${ac}"><button type="button" class="cl-eye" aria-label="إظهار كلمة المرور" tabindex="-1">${EYE}</button></span>`;
+ const yemenPhone=v=>{const d=String(v||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'').replace(/^(00)?967/,'').replace(/^0+/,'');return /^7\d{8}$/.test(d)?d:''};
+ const PHONE_ERR='رقم الجوال غير صحيح. اكتب الرقم اليمني 9 أرقام يبدأ بـ 7 (مثال: 777123456).';
+ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.cl-eye');if(!b)return;e.preventDefault();const i=b.parentElement.querySelector('input');const show=i.type==='password';i.type=show?'text':'password';b.innerHTML=show?EYE_OFF:EYE;b.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور');i.focus()});
+ document.addEventListener('input',e=>{const i=e.target;if(!i.closest||!i.closest('.cl-ph'))return;const v=i.value.replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');if(v!==i.value)i.value=v});
  function form(dlg,role){dlg.querySelectorAll('.cl-form').forEach(f=>f.remove());const f=document.createElement('form');f.className='cl-form';f.noValidate=true;
   const staff=role==='teacher'||role==='admin';
-  if(role==='admin'&&setupNeeded){f.dataset.mode='setup';f.innerHTML=`<div class="cl-note">أول دخول للمنصة: أنشئ حساب مدير المدرسة. يتم هذا مرة واحدة فقط، وبعده يضيف المدير باقي الموظفين والمعلمين.</div><label>اسم مدير المدرسة<input name="name" autocomplete="name"></label><label>رقم الجوال<input name="phone" inputmode="tel" autocomplete="tel"></label><label>كلمة المرور (6 على الأقل)<input name="password" type="password" autocomplete="new-password"></label><label>تأكيد كلمة المرور<input name="password2" type="password" autocomplete="new-password"></label><div class="cl-msg"></div><button type="submit">إنشاء الحساب والدخول</button>`}
-  else if(staff){f.dataset.mode='staff';f.innerHTML=`<label>رقم الجوال أو البريد المسجل<input name="contact" inputmode="tel" autocomplete="username"></label><label class="cl-pw">كلمة المرور<input name="password" type="password" autocomplete="current-password"></label><div class="cl-msg"></div><button type="submit">دخول</button><div class="cl-note">أول مرة تدخل؟ اكتب رقمك واضغط دخول، وستُطلب منك كلمة مرور جديدة.</div>`}
-  else{f.dataset.mode=role;f.innerHTML=`<label>رقم جلوس الطالب<input name="id" inputmode="numeric"></label><label>رقم جوال ولي الأمر المسجل في المدرسة<input name="phone" inputmode="tel" autocomplete="tel"></label><div class="cl-msg"></div><button type="submit">دخول</button>`}
+  if(role==='admin'&&setupNeeded){f.dataset.mode='setup';f.innerHTML=`<div class="cl-note">أول دخول للمنصة: أنشئ حساب مدير المدرسة. يتم هذا مرة واحدة فقط، وبعده يضيف المدير باقي الموظفين والمعلمين.</div><label>اسم مدير المدرسة<input name="name" autocomplete="name"></label><label>رقم الجوال${PH('phone')}</label><label>كلمة المرور (6 على الأقل)${PW('password','new-password')}</label><label>تأكيد كلمة المرور${PW('password2','new-password')}</label><div class="cl-msg"></div><button type="submit">إنشاء الحساب والدخول</button>`}
+  else if(staff){f.dataset.mode='staff';f.innerHTML=`<label>رقم الجوال المسجل${PH('contact')}</label><label class="cl-pw">كلمة المرور${PW('password','current-password')}</label><div class="cl-msg"></div><button type="submit">دخول</button><div class="cl-note">أول مرة تدخل؟ اكتب رقمك واضغط دخول، وستُطلب منك كلمة مرور جديدة.</div>`}
+  else{f.dataset.mode=role;f.innerHTML=`<label>رقم جلوس الطالب<input name="id" inputmode="numeric"></label><label>رقم جوال ولي الأمر المسجل في المدرسة${PH('phone')}</label><div class="cl-msg"></div><button type="submit">دخول</button>`}
   f.dataset.role=role;dlg.querySelector('.lg-roles').after(f);setTimeout(()=>f.querySelector('input')?.focus(),50);return f}
 
  window.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.lg-roles button[data-role]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();
@@ -4150,17 +4346,17 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
   const v=n=>(f.querySelector(`[name="${n}"]`)?.value||'').trim(),msg=(t,ok)=>{const m=f.querySelector('.cl-msg');m.textContent=t;m.className='cl-msg'+(ok?' ok':'')};
   const btn=f.querySelector('button[type=submit]');btn.disabled=true;msg('');
   try{let res;const mode=f.dataset.mode;
-   if(mode==='setup'){if(!v('name')||!v('phone'))throw new Error('أدخل الاسم ورقم الجوال.');if(v('password').length<6)throw new Error('كلمة المرور 6 أحرف أو أرقام على الأقل.');if(v('password')!==v('password2'))throw new Error('كلمتا المرور غير متطابقتين.');
-    res=await call('/setup',{method:'POST',body:{name:v('name'),phone:v('phone'),password:v('password')}});setupNeeded=false}
+   if(mode==='setup'){if(!v('name')||!v('phone'))throw new Error('أدخل الاسم ورقم الجوال.');if(!yemenPhone(v('phone')))throw new Error(PHONE_ERR);if(v('password').length<6)throw new Error('كلمة المرور 6 أحرف أو أرقام على الأقل.');if(v('password')!==v('password2'))throw new Error('كلمتا المرور غير متطابقتين.');
+    res=await call('/setup',{method:'POST',body:{name:v('name'),phone:yemenPhone(v('phone')),password:v('password')}});setupNeeded=false}
    else if(mode==='staff'||mode==='newpw'){
-    const body={kind:'staff',contact:v('contact'),password:v('password')};
+    const body={kind:'staff',contact:yemenPhone(v('contact')),password:v('password')};if(!v('contact'))throw new Error('أدخل رقم الجوال.');if(!body.contact)throw new Error(PHONE_ERR);
     if(mode==='newpw'){if(v('newPassword').length<6)throw new Error('كلمة المرور 6 أحرف أو أرقام على الأقل.');if(v('newPassword')!==v('newPassword2'))throw new Error('كلمتا المرور غير متطابقتين.');body.newPassword=v('newPassword')}
-    if(!body.contact)throw new Error('أدخل رقم الجوال أو البريد.');
+    
     res=await call('/login',{method:'POST',body});
     if(res.need_password){f.dataset.mode='newpw';f.querySelector('.cl-pw')?.remove();f.querySelector('.cl-note')?.remove();
-     const box=document.createElement('div');box.style.cssText='display:grid;gap:10px';box.innerHTML=`<div class="cl-note">مرحباً ${esc2(res.name||'')} — هذا أول دخول لك. اختر كلمة مرور خاصة بك (6 على الأقل) واحفظها.</div><label>كلمة المرور الجديدة<input name="newPassword" type="password" autocomplete="new-password"></label><label>تأكيد كلمة المرور<input name="newPassword2" type="password" autocomplete="new-password"></label>`;
+     const box=document.createElement('div');box.style.cssText='display:grid;gap:10px';box.innerHTML=`<div class="cl-note">مرحباً ${esc2(res.name||'')} — هذا أول دخول لك. اختر كلمة مرور خاصة بك (6 على الأقل) واحفظها.</div><label>كلمة المرور الجديدة${PW('newPassword','new-password')}</label><label>تأكيد كلمة المرور${PW('newPassword2','new-password')}</label>`;
      f.querySelector('.cl-msg').before(box);btn.textContent='حفظ كلمة المرور والدخول';btn.disabled=false;box.querySelector('input').focus();return}}
-   else{if(!v('id')||!v('phone'))throw new Error('أدخل رقم الجلوس ورقم الجوال.');res=await call('/login',{method:'POST',body:{kind:f.dataset.mode,id:v('id'),phone:v('phone')}})}
+   else{if(!v('id')||!v('phone'))throw new Error('أدخل رقم الجلوس ورقم الجوال.');if(!yemenPhone(v('phone')))throw new Error(PHONE_ERR);res=await call('/login',{method:'POST',body:{kind:f.dataset.mode,id:v('id'),phone:yemenPhone(v('phone'))}})}
    muted++;try{_si.call(localStorage,TK,res.token)}finally{muted--}
    setAppSession(res.session);msg('تم الدخول…',true);
    await loadAll();
@@ -4172,7 +4368,7 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  /* ---------- تسجيل الخروج ---------- */
  const _bl=window.backToLanding;window.backToLanding=function(){_bl.apply(this,arguments);if(!document.body.classList.contains('on-landing'))return;
   const t=token();if(t)fetch(API+'/logout',{method:'POST',headers:{authorization:'Bearer '+t}}).catch(()=>{});
-  try{_ri.call(localStorage,TK)}catch(_){}ready=false;
+  try{_ri.call(localStorage,TK)}catch(_){}ready=false;stopItems();
   // لا نترك بيانات الطلاب على الجهاز بعد الخروج
   rawSet('wataniya_students_v1',[]);rawSet('wataniya_staff_v1',[]);
   KVS.forEach(k=>{if(!['wataniya_about_content','wataniya_ticker_v1','wataniya_school_logo','wataniya_calendar_events_v1','wataniya_annual_calendar','wataniya_media'].includes(k)){}});
@@ -4197,7 +4393,7 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
   // بدون جلسة: لا نعرض جلسات الدخول السريع القديمة
   setAppSession(null);document.body.classList.add('on-landing');applyData({teachers:[]},false);rerender();await publicLoad()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
- window.watanCloud={call,flush,ready:()=>ready};
+ window.watanCloud={call,flush,ready:()=>ready,itemsReady:()=>itemsReady,pull:itemsPull,iflush,MEM,SNAPI};
 })();
 
 </script>

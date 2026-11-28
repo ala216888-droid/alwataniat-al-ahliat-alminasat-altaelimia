@@ -27,6 +27,7 @@ const KV = {
   wataniya_parent_instructions: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs'] },
   wataniya_student_instructions: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs'] },
   wataniya_access_v1: { read: 'auth', write: ['principal', 'financial', 'student_affairs'] },
+  wataniya_exam_mode_v1: { read: 'auth', write: ['principal', 'tech_deputy', 'supervisor', 'teacher'] },
 };
 const MAX_KV_BYTES = 1800000;
 
@@ -154,9 +155,25 @@ function sessionPayload(a, extra = {}) {
 }
 
 /* ---------- الموجّه ---------- */
+let schemaReady = false;
+async function ensureSchema(env) {
+  if (schemaReady) return;
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS items (k TEXT NOT NULL, id TEXT NOT NULL, part TEXT NOT NULL, owner TEXT, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(k,id))'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_items_upd ON items(updated_at)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_items_part ON items(part, k)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS deleted_items (k TEXT NOT NULL, id TEXT NOT NULL, part TEXT, at TEXT NOT NULL)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_del_at ON deleted_items(at)'),
+  ]);
+  schemaReady = true;
+}
+
 async function api(req, env, url) {
   const p = url.pathname.replace(/\/+$/, '');
   const m = req.method;
+  await ensureSchema(env);
+  if (p === '/api/items' && m === 'GET') return itemsGet(req, env, url);
+  if (p === '/api/items' && m === 'POST') return itemsPost(req, env);
 
   if (p === '/api/status' && m === 'GET') {
     const r = await env.DB.prepare("SELECT COUNT(*) AS c FROM users WHERE role='staff' AND sub_role='principal'").first();
@@ -430,4 +447,152 @@ async function saveUsers(env, a, col, upserts, deletes) {
   const ids = plan.filter(x => x.cid).map(x => ({ cid: x.cid, sid: x.sid != null ? x.sid : ((res[x.idx].results || [])[0] || {}).id }));
   if (stmts.length) await audit(env, a, 'save', col, '', { upserts: plan.length, deletes: del.length });
   return json({ ok: true, ids });
+}
+
+
+/* ===================== المرحلة 2-4: باقي بيانات المنصة ===================== */
+// كل سجل يُحفظ في جدول items ومعه «قسم» يحدد من يراه: s:رقم_الطالب / g:الصف / r:الفئة:الصف / all
+const ALL = ['staff', 'teacher', 'parent', 'student'];
+const ITEMS = {
+  wataniya_published_results: { sid: ['identifier'], read: ALL, write: ['staff', 'teacher'] },
+  wataniya_student_records_v1: { sid: ['studentId'], read: ALL, write: ['staff', 'teacher'] },
+  wataniya_class_log_v1: { read: ['staff', 'teacher'], write: ['staff', 'teacher'] },
+  wataniya_exam_archive_v1: { read: ALL, write: ['staff', 'teacher'] },
+  wataniya_att_batches_v1: { read: ['staff', 'teacher'], write: ['staff', 'teacher'] },
+  wataniya_homework_v1: { read: ALL, write: ['staff', 'teacher'] },
+  wataniya_hw_subs_v1: { sid: ['sid'], read: ALL, write: ['staff', 'teacher', 'student'] },
+  wataniya_messages_v1: { sid: ['sid'], msg: true, read: ALL, write: ['staff', 'teacher', 'parent'] },
+  wataniya_social_cases_v1: { sid: ['sid'], read: ['staff'], write: ['staff'] },
+  wataniya_exam_attempts_v1: { sid: ['sid'], read: ALL, write: ['staff', 'teacher', 'student'] },
+  wataniya_curriculum_books: { read: ALL, write: ['staff', 'teacher'] },
+  wataniya_student_stars_v1: { map: true, read: ALL, write: ['staff', 'teacher', 'student'] },
+  wataniya_student_activity_v1: { map: true, read: ['staff', 'teacher', 'parent', 'student'], write: ['staff', 'teacher', 'student', 'parent'] },
+};
+const MAX_ITEM_BYTES = 1900000;
+
+function partOf(k, id, d) {
+  const c = ITEMS[k];
+  if (c.map) return 's:' + normId(String(id).split('|')[0]);
+  for (const f of c.sid || []) { const v = d && d[f]; if (v != null && String(v).trim()) return 's:' + normId(v); }
+  if (c.msg) return 'r:' + String((d && d.to) || 'all') + ':' + String((d && d.grade) || '*');
+  if (d && d.grade) return 'g:' + String(d.grade).trim();
+  return 'all';
+}
+
+async function scopeOf(env, a) {
+  // الأقسام التي يحق للمستخدم قراءتها (null = كل شيء)
+  if (a.kind === 'staff') return { all: true };
+  if (a.kind === 'teacher') {
+    const gs = a.grades;
+    const parts = ['all', 'r:all:*', 'r:teachers:*', ...gs.flatMap(g => ['g:' + g, 'r:teachers:' + g, 'r:all:' + g])];
+    return { parts, grades: gs };
+  }
+  let kids;
+  if (a.kind === 'parent') kids = (await env.DB.prepare('SELECT id,grade FROM students WHERE parent_phone=?1 OR parent_phone2=?1').bind(a.phone).all()).results || [];
+  else kids = (await env.DB.prepare('SELECT id,grade FROM students WHERE id=?1').bind(a.studentId).all()).results || [];
+  const who = a.kind === 'parent' ? 'parents' : 'students';
+  const gs = [...new Set(kids.map(x => x.grade))];
+  const parts = ['all', 'r:all:*', `r:${who}:*`, ...kids.map(x => 's:' + x.id), ...gs.flatMap(g => ['g:' + g, `r:${who}:` + g, 'r:all:' + g])];
+  return { parts, kids: kids.map(x => x.id) };
+}
+
+async function itemsGet(req, env, url) {
+  const a = await auth(req, env);
+  const since = String(url.searchParams.get('since') || '');
+  const keys = Object.keys(ITEMS).filter(k => ITEMS[k].read.includes(a.kind));
+  const sc = await scopeOf(env, a);
+  const now = new Date().toISOString();
+  let q, binds;
+  if (sc.all) {
+    q = 'SELECT k,id,data FROM items WHERE updated_at > ?1 AND k IN (SELECT value FROM json_each(?2)) ORDER BY created_at, rowid';
+    binds = [since, JSON.stringify(keys)];
+  } else if (a.kind === 'teacher') {
+    q = `SELECT k,id,data FROM items WHERE updated_at > ?1 AND k IN (SELECT value FROM json_each(?2))
+         AND (part IN (SELECT value FROM json_each(?3)) OR part IN (SELECT 's:'||id FROM students WHERE grade IN (SELECT value FROM json_each(?4))))
+         ORDER BY created_at, rowid`;
+    binds = [since, JSON.stringify(keys), JSON.stringify(sc.parts), JSON.stringify(sc.grades)];
+  } else {
+    q = 'SELECT k,id,data FROM items WHERE updated_at > ?1 AND k IN (SELECT value FROM json_each(?2)) AND part IN (SELECT value FROM json_each(?3)) ORDER BY created_at, rowid';
+    binds = [since, JSON.stringify(keys), JSON.stringify(sc.parts)];
+  }
+  const stmts = [env.DB.prepare(q).bind(...binds)];
+  if (since) stmts.push(env.DB.prepare('SELECT k,id FROM deleted_items WHERE at > ?1 AND k IN (SELECT value FROM json_each(?2))').bind(since, JSON.stringify(keys)));
+  const res = await env.DB.batch(stmts);
+  return json({
+    now,
+    keys,
+    items: (res[0].results || []).map(r => ({ k: r.k, id: r.id, d: parse(r.data, null) })),
+    deleted: since ? (res[1].results || []).map(r => ({ k: r.k, id: r.id })) : [],
+  });
+}
+
+async function itemsPost(req, env) {
+  const a = await auth(req, env);
+  const b = await body(req);
+  const ops = Array.isArray(b.ops) ? b.ops.slice(0, 400) : [];
+  if (!ops.length) return json({ ok: true });
+  for (const o of ops) {
+    if (!ITEMS[o.k]) fail(400, 'نوع بيانات غير معروف.');
+    if (!ITEMS[o.k].write.includes(a.kind)) fail(403, 'ليس لديك صلاحية تعديل هذا القسم.');
+    if (!o.id || String(o.id).length > 200) fail(400, 'سجل غير صالح.');
+  }
+  const ref = ops.map(o => ({ k: o.k, id: String(o.id) }));
+  const existing = (await env.DB.prepare(
+    `SELECT i.k, i.id, i.part, i.data FROM items i JOIN (SELECT json_extract(value,'$.k') AS k, json_extract(value,'$.id') AS id FROM json_each(?1)) r ON r.k=i.k AND r.id=i.id`
+  ).bind(JSON.stringify(ref)).all()).results || [];
+  const ex = new Map(existing.map(r => [r.k + '\u0001' + r.id, r]));
+
+  // ما يحق لغير الموظفين كتابته
+  let allowed = null;
+  if (a.kind !== 'staff') {
+    const sc = await scopeOf(env, a);
+    allowed = new Set(sc.parts);
+    if (a.kind === 'teacher' && sc.grades.length) {
+      const ids = (await env.DB.prepare('SELECT id FROM students WHERE grade IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(sc.grades)).all()).results || [];
+      ids.forEach(x => allowed.add('s:' + x.id));
+    }
+    if (a.kind === 'parent' || a.kind === 'student') {
+      // الطالب وولي الأمر يكتبون فقط ما يخص الطالب نفسه
+      allowed = new Set([...allowed].filter(p => p.startsWith('s:')));
+    }
+  }
+  const now = new Date().toISOString();
+  const stmts = [];
+  let n = 0;
+  for (const o of ops) {
+    const key = o.k + '\u0001' + String(o.id);
+    const old = ex.get(key);
+    if (allowed && old && !allowed.has(old.part)) fail(403, 'لا يمكنك تعديل بيانات خارج صفوفك أو أبنائك.');
+    if (o.del) {
+      if (!old) continue;
+      if (o.k === 'wataniya_att_batches_v1' && a.kind === 'teacher' && (parse(old.data, {}) || {}).status === 'approved') fail(403, 'اعتمد مسؤول الغياب هذا الحضور، ولا يمكن تعديله أو حذفه.');
+      stmts.push(env.DB.prepare('DELETE FROM items WHERE k=?1 AND id=?2').bind(o.k, String(o.id)));
+      stmts.push(env.DB.prepare('INSERT INTO deleted_items (k,id,part,at) VALUES (?1,?2,?3,?4)').bind(o.k, String(o.id), old.part, now));
+      n++;
+      continue;
+    }
+    let d = o.d;
+    if (d == null || typeof d !== 'object') fail(400, 'سجل غير صالح.');
+    const prev = old ? parse(old.data, {}) : null;
+    // قواعد خاصة
+    if (o.k === 'wataniya_att_batches_v1' && a.kind === 'teacher' && prev && prev.status === 'approved') fail(403, 'اعتمد مسؤول الغياب هذا الحضور، ولا يمكن تعديله.');
+    if (o.k === 'wataniya_att_batches_v1' && a.kind === 'teacher' && d.status === 'approved') d = { ...d, status: prev ? prev.status : 'pending' };
+    if (o.k === 'wataniya_published_results' && a.kind === 'teacher') {
+      const sameMarks = prev && JSON.stringify(prev.marks || []) === JSON.stringify(d.marks || []);
+      if (prev && sameMarks) d = { ...d, status: prev.status, published: prev.published, approvedBy: prev.approvedBy, approvedAt: prev.approvedAt };
+      else d = { ...d, status: 'pending', published: false };
+    }
+    const part = partOf(o.k, o.id, d);
+    if (allowed && !allowed.has(part)) fail(403, 'لا يمكنك إضافة بيانات خارج صفوفك أو أبنائك.');
+    const data = JSON.stringify(d);
+    if (data.length > MAX_ITEM_BYTES) fail(413, 'الملف أو الصورة كبيرة جداً (الحد الأقصى تقريباً 1.5 ميجا). صغّرها ثم حاول مرة أخرى.');
+    const owner = a.kind === 'staff' || a.kind === 'teacher' ? String(a.userId) : a.kind + ':' + (a.studentId || '');
+    stmts.push(env.DB.prepare(
+      `INSERT INTO items (k,id,part,owner,data,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?6)
+       ON CONFLICT(k,id) DO UPDATE SET part=excluded.part, data=excluded.data, updated_at=excluded.updated_at`
+    ).bind(o.k, String(o.id), part, owner, data, now));
+    n++;
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+  return json({ ok: true, n, now });
 }
