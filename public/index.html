@@ -4249,6 +4249,7 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  const rawGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}};
  const rawSet=(k,v)=>{muted++;try{v==null?_ri.call(localStorage,k):_si.call(localStorage,k,JSON.stringify(v))}finally{muted--}};
  const rawSetStr=(k,v)=>{muted++;try{v==null?_ri.call(localStorage,k):_si.call(localStorage,k,String(v))}finally{muted--}};
+ const OFFMSG='📴 حُفظ في جهازك — سيُرسل تلقائياً عند عودة الإنترنت';
  const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
  const token=()=>{try{return localStorage.getItem(TK)||''}catch(_){return ''}};
  const esc2=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -4258,8 +4259,9 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  let stT=0;function status(t,kind){st.textContent=t;st.className='show '+(kind||'');clearTimeout(stT);if(kind!=='busy')stT=setTimeout(()=>st.className='',kind==='err'?6000:1800)}
 
  async function call(path,opt){opt=opt||{};const h={'content-type':'application/json'};const t=token();if(t)h.authorization='Bearer '+t;
-  let r;try{r=await fetch(API+path,{method:opt.method||'GET',headers:h,body:opt.body!==undefined?JSON.stringify(opt.body):undefined})}catch(e){const er=new Error('تعذر الاتصال بالسيرفر. تحقق من الإنترنت.');er.net=true;throw er}
-  let d={};try{d=await r.json()}catch(_){}
+  let r;const ac=typeof AbortController!=='undefined'?new AbortController():null;const tm=ac?setTimeout(()=>ac.abort(),opt.timeout||30000):0;
+  try{r=await fetch(API+path,{method:opt.method||'GET',headers:h,body:opt.body!==undefined?JSON.stringify(opt.body):undefined,signal:ac?ac.signal:undefined})}catch(e){clearTimeout(tm);setOffline(true);const er=new Error('تعذر الاتصال بالسيرفر. تحقق من الإنترنت.');er.net=true;throw er}
+  clearTimeout(tm);setOffline(false);let d={};try{d=await r.json()}catch(_){}
   if(!r.ok){const er=new Error(d.error||'حدث خطأ، حاول مرة أخرى.');er.status=r.status;if(r.status===401&&t&&path!=='/login')sessionExpired();throw er}
   return d}
 
@@ -4275,12 +4277,10 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
   }finally{muted--}}
 
  function applyData(d,full){
-  if(full){
-   rawSet('wataniya_students_v1',d.students||[]);snap.wataniya_students_v1=clone(d.students||[]);
-   rawSet('wataniya_teachers_v1',d.teachers||[]);snap.wataniya_teachers_v1=clone(d.teachers||[]);
-   rawSet('wataniya_staff_v1',d.staff||[]);snap.wataniya_staff_v1=clone(d.staff||[]);
+  if(full){const pd=pendList();
+   [['wataniya_students_v1','students'],['wataniya_teachers_v1','teachers'],['wataniya_staff_v1','staff']].forEach(([k,f])=>{snap[k]=clone(d[f]||[]);if(!pd.includes(k))rawSet(k,d[f]||[])});
   }else{rawSet('wataniya_teachers_v1',d.teachers||[]);rawSet('wataniya_students_v1',[]);rawSet('wataniya_staff_v1',[])}
-  const kv=d.kv||{};KVS.forEach(k=>{if(typeof kv[k]==='string'){rawSetStr(k,kv[k]);snap[k]=kv[k]}else delete snap[k]});
+  const kv=d.kv||{},pk=pendList();KVS.forEach(k=>{if(typeof kv[k]==='string'){if(!pk.includes(k))rawSetStr(k,kv[k]);snap[k]=kv[k]}else delete snap[k]});
   try{if(!localStorage.getItem('wataniya_cloud_clean_v2')){LOCAL_DEMO.forEach(k=>{if(!IKSET.has(k))rawSet(k,[])});muted++;_si.call(localStorage,'wataniya_cloud_clean_v2','1');muted--}}catch(_){}
  }
 
@@ -4289,7 +4289,13 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
   try{applyRole()}catch(_){}
   const v=document.querySelector('.view.active');try{paintPage(v?v.id:'home')}catch(_){}}
 
- async function loadAll(){const d=await call('/data');setAppSession(d.session);applyData(d,true);ready=true;rerender();startItems(d.session);pushSub(false).catch(()=>{});setTimeout(pushCard,0);return d}
+ async function loadAll(){
+  // إرسال تعديلات الجهاز المعلّقة أولاً (من جلسة سابقة بدون إنترنت)
+  const p1=pendList().filter(k=>!IKSET.has(k));
+  if(p1.length){if(!Object.keys(snap).length){const bc=await idbGet('boot');if(bc&&bc.snap)Object.assign(snap,bc.snap)}ready=true;for(const k of p1){if(snap[k]!==undefined||KVSET.has(k))await flush(k)}}
+  const d=await call('/data');setAppSession(d.session);applyData(d,true);ready=true;offlineMode=false;saveBoot(d.session);rerender();startItems(d.session);pushSub(false).catch(()=>{});setTimeout(pushCard,0);return d}
+ let bootSession=null,bootT=0;
+ function saveBoot(sess){if(sess)bootSession=sess;if(!bootSession)return;clearTimeout(bootT);bootT=setTimeout(()=>idbPut('boot',{session:bootSession,snap:clone(snap)}),600)}
 
  function sessionExpired(){try{_ri.call(localStorage,TK)}catch(_){}ready=false;stopItems();setAppSession(null);applyData({teachers:[]},false);document.body.classList.add('on-landing');rerender();status('انتهت الجلسة، سجّل الدخول من جديد.','err')}
 
@@ -4301,9 +4307,12 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  IK.forEach(k=>{try{_ri.call(localStorage,k)}catch(_){}});
  const _gi=Storage.prototype.getItem;
  Storage.prototype.getItem=function(k){if(this===localStorage&&IKSET.has(k))return MEM[k]===undefined?null:MEM[k];return _gi.call(this,k)};
- Storage.prototype.setItem=function(k,v){if(this===localStorage&&IKSET.has(k)){MEM[k]=String(v);if(!muted&&itemsReady)iqueue(k);return}_si.call(this,k,v);if(this===localStorage&&!muted&&ready&&(COLS[k]||KVSET.has(k)))queue(k)};
- Storage.prototype.removeItem=function(k){if(this===localStorage&&IKSET.has(k)){delete MEM[k];if(!muted&&itemsReady)iqueue(k);return}_ri.call(this,k);if(this===localStorage&&!muted&&ready&&KVSET.has(k))queue(k)};
- function queue(k){if(denied[k]&&Date.now()<denied[k])return;clearTimeout(timers[k]);timers[k]=setTimeout(()=>flush(k),500)}
+ Storage.prototype.setItem=function(k,v){if(this===localStorage&&IKSET.has(k)){MEM[k]=String(v);if(!muted&&itemsReady){iqueue(k);saveCache()}return}_si.call(this,k,v);if(this===localStorage&&!muted&&ready&&(COLS[k]||KVSET.has(k)))queue(k)};
+ Storage.prototype.removeItem=function(k){if(this===localStorage&&IKSET.has(k)){delete MEM[k];if(!muted&&itemsReady){iqueue(k);saveCache()}return}_ri.call(this,k);if(this===localStorage&&!muted&&ready&&KVSET.has(k))queue(k)};
+ const PK='wataniya_pending_v1';
+ function pendList(){try{return JSON.parse(_gi.call(localStorage,PK)||'[]')}catch(_){return []}}
+ function pend(k,on){const a=pendList(),h=a.includes(k);if(on&&!h)a.push(k);else if(!on&&h)a.splice(a.indexOf(k),1);else return;try{_si.call(localStorage,PK,JSON.stringify(a))}catch(_){}offBanner()}
+ function queue(k){pend(k,true);if(denied[k]&&Date.now()<denied[k])return;clearTimeout(timers[k]);timers[k]=setTimeout(()=>flush(k),500)}
  const stable=o=>JSON.stringify(o,Object.keys(o||{}).filter(x=>x!=='_cid'&&x!=='_sid').sort());
  let cidN=0;const newCid=()=>'c'+Date.now().toString(36)+(cidN++);
 
@@ -4322,26 +4331,26 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
     const p=pm.get(sid);if(!p||stable(p)!==stable(r))ups.push(r)});
    pm.forEach((_,sid)=>{if(!seen.has(sid))dels.push(sid)});
    if(tagged)rawSet(k,cur);
-   if(!ups.length&&!dels.length)return;
+   if(!ups.length&&!dels.length){pend(k,false);return}
    status('جارٍ الحفظ…','busy');
    try{const res=await call('/col/'+COLS[k],{method:'POST',body:{upserts:ups,deletes:dels}});
     const map=new Map((res.ids||[]).map(x=>[x.cid,x.sid]));
     const fix=a=>(a||[]).map(r=>{if(r&&r._cid&&map.has(r._cid)){r={...r,_sid:map.get(r._cid)};delete r._cid}else if(r&&k==='wataniya_students_v1'&&r._sid!=null&&String(r.id)!==String(r._sid)){r={...r,_sid:String(r.id)}}return r});
-    snap[k]=fix(clone(cur));
+    snap[k]=fix(clone(cur));pend(k,false);saveBoot();
     const live=rawGet(k);rawSet(k,fix(live));
     status(res.skipped?`تم الحفظ (تم تجاهل ${res.skipped} سجل ناقص البيانات)`:'تم الحفظ ✓','ok')}
    catch(e){onSaveError(k,e)}
    return}
   // محتوى مشترك
   const v=localStorage.getItem(k);
-  if(v===snap[k]||(v==null&&snap[k]===undefined))return;
+  if(v===snap[k]||(v==null&&snap[k]===undefined)){pend(k,false);return}
   status('جارٍ الحفظ…','busy');
-  try{await call('/kv/'+k,{method:'PUT',body:{value:v}});if(v==null)delete snap[k];else snap[k]=v;status('تم الحفظ ✓','ok')}catch(e){onSaveError(k,e)}}
+  try{await call('/kv/'+k,{method:'PUT',body:{value:v}});if(v==null)delete snap[k];else snap[k]=v;pend(k,false);saveBoot();status('تم الحفظ ✓','ok')}catch(e){onSaveError(k,e)}}
 
  function onSaveError(k,e){
-  if(e.net){status('لم يُحفظ: لا يوجد اتصال. سيُعاد المحاولة تلقائياً.','err');clearTimeout(timers[k]);timers[k]=setTimeout(()=>flush(k),10000);return}
+  if(e.net){status(OFFMSG,'off');clearTimeout(timers[k]);timers[k]=setTimeout(()=>flush(k),15000);return}
   status(e.message,'err');
-  if(e.status===401)return;
+  if(e.status===401)return;pend(k,false);
   // رفض السيرفر: نرجع البيانات كما هي في السيرفر حتى لا يختلف ما يراه المستخدم عن المحفوظ
   denied[k]=Date.now()+30000;
   if(snap[k]!==undefined){KVSET.has(k)?rawSetStr(k,snap[k]):rawSet(k,clone(snap[k]));rerender()}}
@@ -4353,7 +4362,7 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  const strip=o=>{if(!o||typeof o!=='object')return o;const c={...o};delete c._sid;delete c._cid;return c};
  const st2=o=>JSON.stringify(strip(o));
  const uid2=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
- function iqueue(k){if(!readableKeys.has(k))return;if(denied[k]&&Date.now()<denied[k])return;clearTimeout(itimers[k]);itimers[k]=setTimeout(()=>iflush(k),600)}
+ function iqueue(k){if(!readableKeys.has(k))return;pend(k,true);if(denied[k]&&Date.now()<denied[k])return;clearTimeout(itimers[k]);itimers[k]=setTimeout(()=>iflush(k),600)}
  // دمج دفعة كاملة مرة واحدة لكل نوع (سريع حتى مع آلاف السجلات)
  function mergeBatch(list){
   const byK={};list.forEach(x=>{(byK[x.k]=byK[x.k]||[]).push(x)});
@@ -4396,16 +4405,16 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
    loc.forEach(r=>{if(!r||typeof r!=='object')return;const p=pm.get(String(r._sid));if(!p||st2(p)!==st2(r))ops.push({k,id:String(r._sid),d:strip(r)})});
    pm.forEach((_,id)=>{if(!cur.has(id))ops.push({k,id,del:true})})}
   if(tagged){muted++;try{memSet(k,loc)}finally{muted--}}
-  if(!ops.length)return;
+  if(!ops.length){pend(k,false);return}
   status('جارٍ الحفظ…','busy');
   // تقسيم الإرسال على دفعات صغيرة
   const chunks=[];let cur=[],size=0;ops.forEach(o=>{const z=JSON.stringify(o).length;if(cur.length&&(size+z>1200000||cur.length>=120)){chunks.push(cur);cur=[];size=0}cur.push(o);size+=z});if(cur.length)chunks.push(cur);
   try{for(const c of chunks){await call('/items',{method:'POST',body:{ops:c}});
     c.forEach(o=>{if(MAPK.has(k)){const sn=SNAPI[k]||(SNAPI[k]={});if(o.del)delete sn[o.id];else sn[o.id]=JSON.parse(JSON.stringify(o.d))}
      else{const sn=SNAPI[k]||(SNAPI[k]=[]);const i=sn.findIndex(x=>String(x._sid)===String(o.id));if(o.del){if(i>=0)sn.splice(i,1)}else{const it={...JSON.parse(JSON.stringify(o.d)),_sid:o.id};if(i>=0)sn[i]=it;else sn.push(it)}}})}
-   status('تم الحفظ ✓','ok');saveCache()}
-  catch(e){if(e.net){status('لم يُحفظ: لا يوجد اتصال. سيُعاد المحاولة تلقائياً.','err');clearTimeout(itimers[k]);itimers[k]=setTimeout(()=>iflush(k),10000);return}
-   status(e.message,'err');if(e.status===401)return;denied[k]=Date.now()+30000;
+   pend(k,false);status('تم الحفظ ✓','ok');saveCache()}
+  catch(e){if(e.net){status(OFFMSG,'off');clearTimeout(itimers[k]);itimers[k]=setTimeout(()=>iflush(k),15000);return}
+   status(e.message,'err');if(e.status===401)return;pend(k,false);denied[k]=Date.now()+30000;
    // إرجاع البيانات كما هي في السيرفر
    muted++;try{memSet(k,JSON.parse(JSON.stringify(SNAPI[k]||(MAPK.has(k)?{}:[]))))}finally{muted--}rerender()}}
 
@@ -4418,10 +4427,16 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  function saveCache(){if(!cacheKey)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const mem={};IK.forEach(k=>{if(MEM[k]!==undefined)mem[k]=MEM[k]});idbPut(cacheKey,{since:itemsSince,mem,snap:SNAPI})},800)}
  async function loadCache(){if(!cacheKey)return false;const c=await idbGet(cacheKey);if(!c||!c.since)return false;IK.forEach(k=>{if(c.mem&&c.mem[k]!==undefined)MEM[k]=c.mem[k]});Object.assign(SNAPI,c.snap||{});itemsSince=c.since;itemsReady=true;return true}
  async function startItems(session){
-  cacheKey='u:'+JSON.stringify([session&&session.role,session&&(session.id||session.contact||session.phone||session.name)]);
+  const ck='u:'+JSON.stringify([session&&session.role,session&&(session.id||session.contact||session.phone||session.name)]);
+  if(ck===cacheKey&&startingP){await startingP;try{const n=await itemsPull();if(n)rerender()}catch(_){}flushPendingItems();return}
+  cacheKey=ck;let done;startingP=new Promise(r=>done=r);try{
   const had=await loadCache();if(had)rerender();
-  try{const n=await itemsPull();if(n||!had)rerender()}catch(e){if(!had)status(e.message,'err')}}
- function stopItems(){itemsReady=false;itemsSince='';cacheKey='';IK.forEach(k=>{delete MEM[k];delete SNAPI[k]});idbClear()}
+  try{const n=await itemsPull();if(n||!had)rerender()}catch(e){if(!had)status(e.message,'err')}
+  }finally{done()}
+  flushPendingItems()}
+ let startingP=null;
+ function flushPendingItems(){if(!itemsReady)return;pendList().filter(k=>IKSET.has(k)).forEach(k=>iqueue(k))}
+ function stopItems(){startingP=null;try{_ri.call(localStorage,PK)}catch(_){}bootSession=null;itemsReady=false;itemsSince='';cacheKey='';IK.forEach(k=>{delete MEM[k];delete SNAPI[k]});idbClear()}
  // تحديث دوري: كل دقيقة وعند الرجوع للصفحة (بدون إعادة رسم أثناء الكتابة)
  let pulling=false;async function poll(){if(!itemsReady||pulling||document.hidden)return;pulling=true;try{const n=await itemsPull();if(n){const a=document.activeElement;if(!a||!/INPUT|TEXTAREA|SELECT/.test(a.tagName))rerender()}}catch(_){}finally{pulling=false}}
  setInterval(poll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
@@ -4548,9 +4563,35 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  /* ---------- البدء ---------- */
  async function publicLoad(){try{const [s,d]=await Promise.all([call('/status'),call('/public')]);setupNeeded=!!s.setup;if(ready||token())return;applyData(d,false);rerender()}catch(_){}}
  async function boot(){
-  if(token()){try{await loadAll();return}catch(e){if(e.net){status(e.message,'err');ready=false;return}}}
+  try{if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(_){}
+  if(token()){
+   const bc=await idbGet('boot');
+   if(bc&&bc.session){quickStart(bc)}
+   try{await loadAll();return}catch(e){if(e.net){if(bc&&bc.session){offlineMode=true;offBanner();return}status(e.message,'err');ready=false;return}if(e.status!==401)return}}
   // بدون جلسة: لا نعرض جلسات الدخول السريع القديمة
   setAppSession(null);document.body.classList.add('on-landing');applyData({teachers:[]},false);rerender();await publicLoad()}
+ // فتح فوري من بيانات الجهاز (يعمل بدون إنترنت أو مع إنترنت ضعيف)
+ function quickStart(bc){if(ready)return;bootSession=bc.session;Object.assign(snap,bc.snap||{});setAppSession(bc.session);ready=true;
+  try{if(document.body.classList.contains('on-landing'))enterPlatform('home');else rerender()}catch(_){rerender()}
+  startItems(bc.session)}
+ let offlineMode=false,resuming=false;
+ function setOffline(v){if(v===offlineMode)return;offlineMode=v;offBanner();if(!v)setTimeout(resume,300)}
+ async function resume(){if(resuming||!token()||!ready)return;resuming=true;try{
+   const p=pendList();for(const k of p){if(IKSET.has(k))iqueue(k);else await flush(k)}
+   if(offlineMode||!snap.wataniya_teachers_v1)await loadAll();else poll()}catch(_){}finally{resuming=false}}
+ window.addEventListener('online',()=>{offlineMode=false;resume()});
+ window.addEventListener('offline',()=>{offlineMode=true;offBanner()});
+ setInterval(()=>{if((offlineMode||pendList().length)&&token()&&navigator.onLine!==false){call('/status',{timeout:8000}).then(()=>resume()).catch(()=>{})}},20000);
+ const offEl=document.createElement('div');offEl.id='cl-off';
+ function offBanner(){if(!document.body)return;if(!offEl.parentNode)document.body.appendChild(offEl);
+  const n=pendList().length,off=offlineMode||navigator.onLine===false;
+  if(off&&token()){offEl.innerHTML='<b>📴 بدون إنترنت</b><span>'+(n?'تعديلاتك محفوظة في جهازك وتُرسل تلقائياً عند عودة الإنترنت.':'تعرض المنصة آخر بيانات محفوظة في جهازك.')+'</span>';offEl.className='show'}
+  else offEl.className=''}
+ css.textContent+=`#cl-off{position:fixed;bottom:16px;left:50%;transform:translate(-50%,160%);z-index:99998;background:#4a3f57;color:#fff;border-radius:16px;padding:8px 14px;display:flex;gap:8px;align-items:center;font:700 12.5px Tajawal,sans-serif;width:max-content;max-width:min(92vw,560px);box-shadow:0 6px 20px #0003;transition:.3s;line-height:1.6;pointer-events:none}
+ #cl-off.show{transform:translate(-50%,0)}#cl-off b{white-space:nowrap}
+ @media(max-width:900px){#cl-off{bottom:84px}}
+ body:has(#cl-off.show) #cl-status{bottom:140px}
+ #cl-status.off{background:#8a5a12}`;
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
  window.watanCloud={call,flush,ready:()=>ready,itemsReady:()=>itemsReady,pull:itemsPull,iflush,MEM,SNAPI};
 })();
