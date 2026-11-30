@@ -4238,6 +4238,25 @@ body.can-back .top-actions .nav-back{display:inline-flex}.top-actions .nav-back{
  setInterval(()=>{if(document.querySelector('#live.active')&&!/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName||''))render()},60000);
 })();
 </script>
+
+<script id="v88-script">
+/* الرموز العلمية: الإدراج فقط بالضغط على الرمز مرتين (كمبيوتر وجوال)، والتمرير أو المرور فوق القائمة لا يكتب شيئاً */
+(function(){
+ let armed=null,armT=0,sx=null,moved=false;
+ const btn=e=>e.target&&e.target.closest?e.target.closest('#math-bar [data-ins]'):null;
+ function toast(msg){const bar=document.getElementById('math-bar');if(!bar)return;let t=bar.querySelector('.mxp-toast');if(!t){t=document.createElement('div');t.className='mxp-toast';bar.appendChild(t)}t.textContent=msg;t.classList.remove('bad');t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
+ function disarm(){document.querySelectorAll('#math-bar .armed').forEach(x=>x.classList.remove('armed'));armed=null}
+ function tap(b){const now=Date.now();if(armed===b&&now-armT<2500){disarm();window.mxInsert&&mxInsert(b.dataset.ins);return}
+  disarm();armed=b;armT=now;b.classList.add('armed');toast('اضغط على الرمز مرة ثانية لإدراجه');setTimeout(()=>{if(armed===b&&Date.now()-armT>=2500)disarm()},2600)}
+ document.addEventListener('pointerdown',e=>{const b=btn(e);if(!b)return;e.stopPropagation();if(e.pointerType==='mouse')e.preventDefault();sx=[e.clientX,e.clientY];moved=false},true);
+ document.addEventListener('pointermove',e=>{if(sx&&Math.hypot(e.clientX-sx[0],e.clientY-sx[1])>8)moved=true},true);
+ document.addEventListener('pointercancel',()=>{sx=null;moved=true},true);
+ document.addEventListener('pointerup',e=>{const b=btn(e);if(!b){sx=null;return}e.stopPropagation();const ok=sx&&!moved;sx=null;if(ok)tap(b)},true);
+ ['mousedown','mouseup','touchstart','touchend','click','dblclick'].forEach(ev=>document.addEventListener(ev,e=>{if(!btn(e))return;e.stopPropagation();if(ev==='mousedown'&&e.cancelable)e.preventDefault()},{capture:true,passive:false}));
+ const _b=window.buildMathBar;if(_b)window.buildMathBar=function(){_b.apply(this,arguments);const h=document.querySelector('#math-bar .mxp-head small');if(h)h.textContent='اضغط داخل خانة السؤال، ثم اضغط على الرمز مرتين'};
+ try{if(document.getElementById('math-bar')&&document.querySelector('#math-bar [data-ins]'))window.buildMathBar()}catch(_){}
+})();
+</script>
 <script id="cloud-script">
 /* ===== الربط بالسيرفر (Cloudflare D1) — المرحلة 1 =====
    يعمل فقط عند فتح المنصة من رابطها على الإنترنت. عند فتح الملف من الجهاز تبقى المنصة كما هي. */
