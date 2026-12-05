@@ -6,7 +6,7 @@ const PBKDF2_ITER = 10000;
 
 // صلاحيات الكتابة حسب صفة الموظف
 const CAN = {
-  students: ['principal', 'student_affairs', 'tech_deputy'],
+  students: ['principal', 'student_affairs', 'secretary', 'tech_deputy'],
   teachers: ['principal', 'tech_deputy'],
   staff: ['principal'],
   reset: ['principal', 'tech_deputy'],
@@ -23,12 +23,13 @@ const KV = {
   wataniya_resources: { read: 'auth', write: ['principal', 'tech_deputy', 'supervisor', 'teacher'] },
   wataniya_activities: { read: 'auth', write: ['principal', 'tech_deputy', 'supervisor', 'teacher'] },
   wataniya_schedule: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs', 'supervisor'] },
-  wataniya_result_subjects_v1: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs'] },
+  wataniya_result_subjects_v1: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs', 'secretary'] },
   wataniya_parent_instructions: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs'] },
   wataniya_student_instructions: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs'] },
   wataniya_access_v1: { read: 'auth', write: ['principal', 'financial', 'student_affairs'] },
   wataniya_exam_mode_v1: { read: 'auth', write: ['principal', 'tech_deputy', 'supervisor', 'teacher'] },
   wataniya_period_times: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs', 'supervisor'] },
+  wataniya_sections_v1: { read: 'auth', write: ['principal', 'tech_deputy', 'student_affairs', 'secretary'] },
 };
 const MAX_KV_BYTES = 1800000;
 
@@ -482,6 +483,7 @@ const ITEMS = {
   wataniya_student_stars_v1: { map: true, read: ALL, write: ['staff', 'teacher', 'student'] },
   wataniya_live_classes_v1: { read: ALL, write: ['staff', 'teacher'] },
   wataniya_live_joins_v1: { sid: ['sid'], read: ['staff', 'teacher', 'student'], write: ['staff', 'teacher', 'student'] },
+  wataniya_wa_queue_v1: { read: ['staff'], write: ['staff'] },
   wataniya_student_activity_v1: { map: true, read: ['staff', 'teacher', 'parent', 'student'], write: ['staff', 'teacher', 'student', 'parent'] },
 };
 const MAX_ITEM_BYTES = 1900000;
@@ -515,6 +517,9 @@ async function scopeOf(env, a) {
   return { parts, kids: kids.map(x => x.id) };
 }
 
+const RES_LOCKED = 'اعتمدت شؤون الطلاب هذه النتيجة، ولا تُعدَّل إلا بأمر مدير المدرسة.';
+const RES_APPROVE = ['principal', 'student_affairs', 'secretary'];
+const RES_PUBLISH = ['principal', 'financial'];
 async function itemsGet(req, env, url) {
   const a = await auth(req, env);
   const since = String(url.searchParams.get('since') || '');
@@ -537,12 +542,18 @@ async function itemsGet(req, env, url) {
   const stmts = [env.DB.prepare(q).bind(...binds)];
   if (since) stmts.push(env.DB.prepare('SELECT k,id FROM deleted_items WHERE at > ?1 AND k IN (SELECT value FROM json_each(?2))').bind(since, JSON.stringify(keys)));
   const res = await env.DB.batch(stmts);
-  return json({
-    now,
-    keys,
-    items: (res[0].results || []).map(r => ({ k: r.k, id: r.id, d: parse(r.data, null) })),
-    deleted: since ? (res[1].results || []).map(r => ({ k: r.k, id: r.id })) : [],
-  });
+  let items = (res[0].results || []).map(r => ({ k: r.k, id: r.id, d: parse(r.data, null) }));
+  const deleted = since ? (res[1].results || []).map(r => ({ k: r.k, id: r.id })) : [];
+  if (a.kind === 'parent' || a.kind === 'student') {
+    // النتيجة لا تصل للطالب وولي الأمر قبل إظهارها
+    items = items.filter(it => {
+      if (it.k !== 'wataniya_published_results') return true;
+      const ok = it.d && it.d.status === 'approved' && it.d.published;
+      if (!ok && since) deleted.push({ k: it.k, id: it.id });
+      return ok;
+    });
+  }
+  return json({ now, keys, items, deleted });
 }
 
 async function itemsPost(req, env) {
@@ -586,6 +597,7 @@ async function itemsPost(req, env) {
     if (o.del) {
       if (!old) continue;
       if (o.k === 'wataniya_att_batches_v1' && a.kind === 'teacher' && (parse(old.data, {}) || {}).status === 'approved') fail(403, 'اعتمد مسؤول الغياب هذا الحضور، ولا يمكن تعديله أو حذفه.');
+      if (o.k === 'wataniya_published_results' && (parse(old.data, {}) || {}).status === 'approved' && !(a.kind === 'staff' && a.sub === 'principal')) fail(403, RES_LOCKED);
       stmts.push(env.DB.prepare('DELETE FROM items WHERE k=?1 AND id=?2').bind(o.k, String(o.id)));
       stmts.push(env.DB.prepare('INSERT INTO deleted_items (k,id,part,at) VALUES (?1,?2,?3,?4)').bind(o.k, String(o.id), old.part, now));
       n++;
@@ -597,10 +609,24 @@ async function itemsPost(req, env) {
     // قواعد خاصة
     if (o.k === 'wataniya_att_batches_v1' && a.kind === 'teacher' && prev && prev.status === 'approved') fail(403, 'اعتمد مسؤول الغياب هذا الحضور، ولا يمكن تعديله.');
     if (o.k === 'wataniya_att_batches_v1' && a.kind === 'teacher' && d.status === 'approved') d = { ...d, status: prev ? prev.status : 'pending' };
-    if (o.k === 'wataniya_published_results' && a.kind === 'teacher') {
+    if (o.k === 'wataniya_published_results') {
+      // مراحل النتيجة: رصد (معلم/شؤون الطلاب/السكرتارية) ← اعتماد شؤون الطلاب (تُقفل) ← إظهار (الإدارة المالية أو المدير)
       const sameMarks = prev && JSON.stringify(prev.marks || []) === JSON.stringify(d.marks || []);
-      if (prev && sameMarks) d = { ...d, status: prev.status, published: prev.published, approvedBy: prev.approvedBy, approvedAt: prev.approvedAt };
-      else d = { ...d, status: 'pending', published: false };
+      const locked = prev && prev.status === 'approved';
+      if (a.kind === 'teacher') {
+        if (locked && !sameMarks) fail(403, RES_LOCKED);
+        if (prev && sameMarks) d = { ...d, status: prev.status, published: prev.published, approvedBy: prev.approvedBy, approvedAt: prev.approvedAt };
+        else d = { ...d, status: 'pending', published: false };
+      } else {
+        const sub = a.sub === 'finance' ? 'financial' : a.sub;
+        if (locked && !sameMarks && sub !== 'principal') fail(403, RES_LOCKED);
+        const ps = prev ? (prev.status || 'pending') : 'pending';
+        if (d.status === 'approved' && ps !== 'approved' && !RES_APPROVE.includes(sub)) fail(403, 'اعتماد الدرجات من صلاحية شؤون الطلاب والسكرتارية ومدير المدرسة.');
+        if (ps === 'approved' && d.status !== 'approved' && sub !== 'principal') fail(403, RES_LOCKED);
+        const pp = !!(prev && prev.published);
+        if (!!d.published !== pp && d.status === 'approved' && !RES_PUBLISH.includes(sub)) fail(403, 'إظهار النتائج من صلاحية الإدارة المالية ومدير المدرسة.');
+        if (d.status !== 'approved') d = { ...d, published: false };
+      }
     }
     const part = partOf(o.k, o.id, d);
     if (allowed && !allowed.has(part)) fail(403, 'لا يمكنك إضافة بيانات خارج صفوفك أو أبنائك.');
