@@ -4502,7 +4502,10 @@ body.sx-open{padding-bottom:110px}
  function secOptions(g,cur,blank='بدون شعبة'){const l=sectionsOf(g);return `<option value="">${blank}</option>`+l.map(x=>`<option value="${E(x.n)}" ${x.n===cur?'selected':''}>الشعبة ${E(x.n)}${x.t?' — '+E(x.t):''}</option>`).join('')}
  function refreshSecUI(){const g=$('sa-grade')?.value;const s=$('sa-section');if(s){const v=s.value;s.innerHTML=secOptions(g,v,'الشعبة (بدون)');s.style.display=sectionsOf(g).length?'':'none'}
   const f=$('sa-sec-f'),fg=$('sa-filter')?.value;if(f){const v=f.value;f.innerHTML=`<option value="">كل الشعب</option>`+sectionsOf(fg).map(x=>`<option value="${E(x.n)}" ${x.n===v?'selected':''}>الشعبة ${E(x.n)}${x.t?' — '+E(x.t):''}</option>`).join('')+`<option value="__none" ${v==='__none'?'selected':''}>بدون شعبة</option>`;f.closest('.att-field').style.display=sectionsOf(fg).length?'':'none'}
-  decorateRows()}
+  decorateRows();counts()}
+ function counts(){const host=document.querySelector('#students-admin .sa-import');if(!host)return;let el=$('v91-counts');if(!el){el=document.createElement('div');el.id='v91-counts';el.className='v91-counts';host.before(el)}
+  const a=rs(RK),m={};a.forEach(x=>m[x.grade]=(m[x.grade]||0)+1);const gs=grades().filter(g=>m[g]);
+  el.innerHTML=`<b>إجمالي الطلاب في المنصة: ${a.length}</b>${gs.map(g=>`<span>${E(g)}: ${m[g]}</span>`).join('')}`}
  function ensureSecFields(){const g=$('sa-grade');if(g&&!$('sa-section')){const s=document.createElement('select');s.id='sa-section';g.after(s);g.addEventListener('change',refreshSecUI)}
   const fl=$('sa-filter');if(fl&&!$('sa-sec-f')){const w=document.createElement('div');w.className='att-field';w.innerHTML='<label for="sa-sec-f">الشعبة</label><select id="sa-sec-f"></select>';fl.closest('.att-field').after(w);fl.addEventListener('change',()=>setTimeout(refreshSecUI,0))}
   refreshSecUI()}
@@ -4556,16 +4559,16 @@ body.sx-open{padding-bottom:110px}
    if(o.pname&&o.name&&AN(o.pname)===AN(o.name)){o.pname='';o.warn.push('اسم ولي الأمر نفس اسم الطالب — تم تجاهله')}
    let ex=o.id?roster.find(x=>NI(x.id)===NI(o.id)):null;if(!ex&&o.name)ex=roster.find(x=>AN(x.name)===AN(o.name)&&(!o.grade||x.grade===o.grade));
    if(!o.name&&!ex){o.err.push(o.id?'رقم الجلوس غير موجود في السجل':'لا يوجد اسم طالب')}
-   if(!o.id&&ex)o.id=ex.id;if(!o.id&&o.name){o.id=String(++maxId);o.auto=true}
+   if(!o.id&&ex)o.id=ex.id;if(!o.id&&o.name){maxId=Math.max(maxId,9000);o.id=String(++maxId);o.auto=true}
    if(o.phone&&!isPhone(o.phone))o.warn.push('رقم الجوال غير مكتمل');
    if(o.id){const k=NI(o.id);if(seen.has(k))o.err.push('رقم الجلوس مكرر في الملف (السطر '+seen.get(k)+')');else seen.set(k,o.row)}
-   if(ex&&o.name&&NI(ex.id)===NI(o.id)&&AN(ex.name)!==AN(o.name)&&v.id)o.warn.push('رقم الجلوس مسجل باسم: '+ex.name);
+   if(ex&&o.name&&v.id&&NI(ex.id)===NI(o.id)&&AN(ex.name)!==AN(o.name)){const ex2name=ex.name+' — '+ex.grade;const a1=AN(ex.name).split(' ').slice(0,2).join(' '),b1=AN(o.name).split(' ').slice(0,2).join(' ');if(a1!==b1||ex.grade!==o.grade){const old=o.id;ex=o.name?roster.find(x=>AN(x.name)===AN(o.name)&&(!o.grade||x.grade===o.grade))||null:null;if(ex)o.id=ex.id;else{maxId=Math.max(maxId,9000);o.id=String(++maxId);o.auto=true}o.warn.push('رقم الجلوس '+old+' مستخدم لطالب في صف آخر ('+ex2name+') — أُعطي رقم دخول '+o.id)}else o.warn.push('رقم الجلوس مسجل باسم: '+ex.name)}
    o.ex=ex||null;out.push(o)});return out}
  function drawImport(){const box=$('wz-prev');if(!box)return;if(!IMP.rows.length){box.innerHTML='';return}const n=IMP.map.length;
   const list=parseImport(),bad=list.filter(x=>x.err.length),nw=list.filter(x=>!x.err.length&&!x.ex),up=list.filter(x=>!x.err.length&&x.ex),auto=list.filter(x=>x.auto&&!x.err.length).length;
   const noName=!IMP.map.includes('name'),noId=!IMP.map.includes('id');
   box.innerHTML=`<div class="wz-map"><b>تأكد من نوع كل عمود</b> <small>(تعرّفت المنصة على الأعمدة تلقائياً — عدّل إذا كان فيه خطأ)</small><div class="wz-cols">${Array.from({length:n},(_,c)=>`<label><small>${E((IMP.start>0?IMP.rows[IMP.start-1][c]:'')||('العمود '+(c+1)))}</small><select data-wzc="${c}">${Object.entries(FLD).map(([k,l])=>`<option value="${k}" ${IMP.map[c]===k?'selected':''}>${l}</option>`).join('')}</select><em>${E((IMP.rows[IMP.start]||[])[c]||'')}</em></label>`).join('')}</div></div>
-  <div class="wz-kpi"><span class="ok">${nw.length} طالب جديد</span><span class="up">${up.length} تحديث بيانات</span>${bad.length?`<span class="bad">${bad.length} سطر فيه خطأ (لن يُحفظ)</span>`:''}${auto?`<span class="up">${auto} بدون رقم جلوس — سيُعطى رقماً تلقائياً</span>`:''}</div>
+  <div class="wz-kpi"><span class="ok">${nw.length} طالب جديد</span><span class="up">${up.length} تحديث بيانات</span>${bad.length?`<span class="bad">${bad.length} سطر فيه خطأ (لن يُحفظ)</span>`:''}${auto?`<span class="up">${auto} طالب سيُعطى رقم دخول تلقائي</span>`:''}</div>
   ${noName&&noId?'<div class="wz-alert">حدّد عمود «اسم الطالب» أو «رقم الجلوس».</div>':''}
   <div class="wz-tw"><table class="wz-t"><thead><tr><th>#</th><th>اسم الطالب</th><th>رقم الجلوس</th><th>ولي الأمر</th><th>الجوال</th><th>الصف / الشعبة</th><th>الحالة</th></tr></thead><tbody>${list.slice(0,300).map(o=>`<tr class="${o.err.length?'bad':o.warn.length?'warn':''}"><td>${o.row}</td><td>${E(o.name||(o.ex&&o.ex.name)||'—')}</td><td>${E(o.id)}${o.auto?' <small>(تلقائي)</small>':''}</td><td>${E(o.pname)}${o.rel?` <small>(${E(o.rel)})</small>`:''}</td><td dir="ltr">${E(o.phone)}</td><td>${E(o.grade)}${o.section?' · '+E(o.section):''}</td><td>${o.err.length?'✕ '+o.err.map(E).join('، '):(o.ex?'تحديث':'جديد')+(o.warn.length?'<br><small>⚠ '+o.warn.map(E).join('<br>⚠ ')+'</small>':'')}</td></tr>`).join('')}</tbody></table>${list.length>300?`<p class="muted-note">يظهر أول 300 سطر من ${list.length}.</p>`:''}</div>
   <div class="wz-act"><button type="button" class="action-btn" id="wz-ok" ${nw.length+up.length?'':'disabled'}>اعتماد وحفظ ${nw.length+up.length} طالب</button><button type="button" class="action-btn secondary-action" id="wz-cancel">إلغاء</button></div>`}
@@ -4740,6 +4743,7 @@ body.sx-open{padding-bottom:110px}
 .wa-a button{border:0;background:#F5EAF6;color:#5A1C5E;border-radius:12px;padding:8px 14px;font-weight:800;cursor:pointer}
 .wa-badge{background:#E5484D;color:#fff;border-radius:999px;font-size:11px;padding:1px 7px;margin-inline-start:6px;font-weight:800}
 #students-admin .pg-imp{display:none}
+.v91-counts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1.5px solid #EFE6F2;border-radius:16px;padding:10px 12px;margin:0 0 14px}.v91-counts b{color:#3A1240;margin-inline-end:6px}.v91-counts span{background:#F5EAF6;color:#5A1C5E;border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px}
 </style>
 
 <script id="cloud-script">
@@ -4808,7 +4812,7 @@ body.sx-open{padding-bottom:110px}
   // إرسال تعديلات الجهاز المعلّقة أولاً (من جلسة سابقة بدون إنترنت)
   const p1=pendList().filter(k=>!IKSET.has(k));
   if(p1.length){if(!Object.keys(snap).length){const bc=await idbGet('boot');if(bc&&bc.snap)Object.assign(snap,bc.snap)}ready=true;for(const k of p1){if(snap[k]!==undefined||KVSET.has(k))await flush(k)}}
-  const d=await call('/data');setAppSession(d.session);applyData(d,true);ready=true;offlineMode=false;saveBoot(d.session);rerender();startItems(d.session);pushSub(false).catch(()=>{});setTimeout(pushCard,0);return d}
+  const d=await call('/data');colT=Date.now();setAppSession(d.session);applyData(d,true);ready=true;offlineMode=false;saveBoot(d.session);rerender();startItems(d.session);pushSub(false).catch(()=>{});setTimeout(pushCard,0);return d}
  let bootSession=null,bootT=0;
  function saveBoot(sess){if(sess)bootSession=sess;if(!bootSession)return;clearTimeout(bootT);bootT=setTimeout(()=>idbPut('boot',{session:bootSession,snap:clone(snap)}),600)}
 
@@ -4954,7 +4958,15 @@ body.sx-open{padding-bottom:110px}
  function stopItems(){startingP=null;try{_ri.call(localStorage,PK)}catch(_){}bootSession=null;itemsReady=false;itemsSince='';cacheKey='';IK.forEach(k=>{delete MEM[k];delete SNAPI[k]});idbClear()}
  // تحديث دوري: كل دقيقة وعند الرجوع للصفحة (بدون إعادة رسم أثناء الكتابة)
  let pulling=false;async function poll(){if(!itemsReady||pulling||document.hidden)return;pulling=true;try{const n=await itemsPull();if(n){const a=document.activeElement;if(!a||!/INPUT|TEXTAREA|SELECT/.test(a.tagName))rerender()}}catch(_){}finally{pulling=false}}
- setInterval(poll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+ setInterval(poll,60000);
+ // تحديث قوائم الطلاب والمعلمين والموظفين من السيرفر (حتى يرى كل جهاز ما أضافه الآخرون بدون إعادة فتح المنصة)
+ let colT=0,colBusy=false;async function refreshCols(force){if(colBusy||!ready||offlineMode||!token()||document.hidden)return;if(!force&&Date.now()-colT<60000)return;
+  const ck=['wataniya_students_v1','wataniya_teachers_v1','wataniya_staff_v1'];if(pendList().some(k=>ck.includes(k)))return;colBusy=true;
+  try{const d=await call('/data');colT=Date.now();if(pendList().some(k=>ck.includes(k)))return;let ch=false;
+   [['wataniya_students_v1','students'],['wataniya_teachers_v1','teachers'],['wataniya_staff_v1','staff']].forEach(([k,f])=>{const n=d[f]||[];if(JSON.stringify(n)!==JSON.stringify(snap[k]||[])){snap[k]=clone(n);rawSet(k,n);ch=true}});
+   if(ch){saveBoot();const a=document.activeElement;if(!a||!/INPUT|TEXTAREA|SELECT/.test(a.tagName))rerender()}}catch(_){}finally{colBusy=false}}
+ setInterval(()=>refreshCols(false),20000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCols(true)});document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 
  /* ---------- نافذة الدخول ---------- */
  const css=document.createElement('style');css.id='cloud-styles';css.textContent=`
