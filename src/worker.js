@@ -244,7 +244,10 @@ async function login(req, env) {
     if (await tooManyFailures(env, who)) fail(429, 'محاولات كثيرة خاطئة. انتظر 15 دقيقة ثم حاول مرة أخرى.');
     const rows = (await env.DB.prepare("SELECT * FROM users WHERE ((phone=?1 AND ?1<>'') OR (email=?2 AND ?2<>'')) AND role IN ('staff','teacher') ORDER BY CASE role WHEN 'staff' THEN 0 ELSE 1 END")
       .bind(ph, em).all()).results || [];
-    const u = rows.find(x => !isDisabled(x.status)) || null;
+    const live = rows.filter(x => !isDisabled(x.status));
+    // نفس الرقم مسجّل كمعلم وكإداري: نافذة الدخول المختارة تحدد الحساب
+    const want = b.want === 'teacher' ? 'teacher' : b.want === 'staff' ? 'staff' : '';
+    const u = (want && live.find(x => x.role === want)) || live[0] || null;
     if (!u) { await logFail(env, who); fail(401, 'الرقم غير مسجّل في المنصة. تواصل مع إدارة المدرسة.'); }
     const pw = String(b.password || '');
     if (!u.pass_hash) {
