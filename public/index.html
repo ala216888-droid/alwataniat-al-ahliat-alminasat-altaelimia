@@ -5029,7 +5029,7 @@ body.sx-open{padding-bottom:110px}
    if(mode==='setup'){if(!v('name')||!v('phone'))throw new Error('أدخل الاسم ورقم الجوال.');if(!yemenPhone(v('phone')))throw new Error(PHONE_ERR);if(v('password').length<6)throw new Error('كلمة المرور 6 أحرف أو أرقام على الأقل.');if(v('password')!==v('password2'))throw new Error('كلمتا المرور غير متطابقتين.');
     res=await call('/setup',{method:'POST',body:{name:v('name'),phone:yemenPhone(v('phone')),password:v('password')}});setupNeeded=false}
    else if(mode==='staff'||mode==='newpw'){
-    const body={kind:'staff',want:f.dataset.role==='teacher'?'teacher':'staff',contact:yemenPhone(v('contact')),password:v('password')};if(!v('contact'))throw new Error('أدخل رقم الجوال.');if(!body.contact)throw new Error(PHONE_ERR);
+    const body={kind:'staff',want:f.dataset.role==='teacher'?'teacher':'staff',contact:yemenPhone(v('contact')),password:v('password')};try{const dk=_gi.call(localStorage,'wataniya_dev_key');if(dk)body.deviceKey=dk}catch(_){}if(!v('contact'))throw new Error('أدخل رقم الجوال.');if(!body.contact)throw new Error(PHONE_ERR);
     if(mode==='newpw'){if(v('newPassword').length<6)throw new Error('كلمة المرور 6 أحرف أو أرقام على الأقل.');if(v('newPassword')!==v('newPassword2'))throw new Error('كلمتا المرور غير متطابقتين.');body.newPassword=v('newPassword')}
     
     res=await call('/login',{method:'POST',body});
@@ -5038,6 +5038,7 @@ body.sx-open{padding-bottom:110px}
      f.querySelector('.cl-msg').before(box);btn.textContent='حفظ كلمة المرور والدخول';btn.disabled=false;box.querySelector('input').focus();return}}
    else{if(!v('phone'))throw new Error('أدخل رقم الجلوس ورقم الجوال.');if(!yemenPhone(v('phone')))throw new Error(PHONE_ERR);res=await call('/login',{method:'POST',body:{kind:f.dataset.mode,id:v('id'),phone:yemenPhone(v('phone'))}});
 }
+   if(res.deviceKey){try{_si.call(localStorage,'wataniya_dev_key',res.deviceKey)}catch(_){}}
    muted++;try{_si.call(localStorage,TK,res.token)}finally{muted--}
    setAppSession(res.session);msg('تم الدخول…',true);
    await loadAll();
