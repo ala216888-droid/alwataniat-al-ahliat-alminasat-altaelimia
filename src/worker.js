@@ -175,6 +175,7 @@ async function ensureSchema(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS push_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL, title TEXT, body TEXT, url TEXT, created_at TEXT, sent INTEGER DEFAULT 0, sent_at TEXT)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pq_sent ON push_queue(sent, id)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pq_hash ON push_queue(hash, sent_at)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS trusted_devices (hash TEXT PRIMARY KEY, phone TEXT NOT NULL, created_at TEXT)'),
   ]);
   schemaReady = true;
 }
@@ -252,7 +253,15 @@ async function login(req, env) {
     const u = (want && live.find(x => x.role === want)) || live[0] || null;
     if (!u) { await logFail(env, who); fail(401, 'الرقم غير مسجّل في المنصة. تواصل مع إدارة المدرسة.'); }
     const pw = String(b.password || '');
-    if (!u.pass_hash) {
+    // رقم العرض والشرح: بعد أول دخول بكلمة المرور من جهاز، يدخل من نفس الجهاز بالرقم فقط
+    const isDemoPhone = ph && !!(await env.DB.prepare("SELECT 1 FROM students WHERE id=?1 AND status='demo' AND parent_phone=?2").bind(DEMO_ID, ph).first());
+    let trusted = false;
+    if (isDemoPhone && !pw && b.deviceKey && u.pass_hash) {
+      trusted = !!(await env.DB.prepare('SELECT 1 FROM trusted_devices WHERE hash=?1 AND phone=?2').bind(await sha('dev:' + b.deviceKey), ph).first());
+    }
+    let deviceKey = '';
+    if (trusted) { /* دخول بدون كلمة مرور من جهاز موثوق */ }
+    else if (!u.pass_hash) {
       // أول دخول: يعيّن كلمة مرور جديدة
       if (!b.newPassword) return json({ need_password: true, name: u.name });
       if (String(b.newPassword).length < 6) fail(400, 'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.');
@@ -261,9 +270,13 @@ async function login(req, env) {
       await logFail(env, who);
       fail(401, 'كلمة المرور غير صحيحة.');
     }
+    if (isDemoPhone && !trusted) {
+      deviceKey = randHex(24);
+      await env.DB.prepare('INSERT OR REPLACE INTO trusted_devices (hash,phone,created_at) VALUES (?1,?2,?3)').bind(await sha('dev:' + deviceKey), ph, now()).run();
+    }
     const a = { kind: u.role === 'teacher' ? 'teacher' : 'staff', userId: u.id, sub: u.sub_role || '', name: u.name, phone: u.phone, email: u.email, rec: parse(u.scope, {}) };
     const token = await createSession(env, { user_id: u.id, role: a.kind });
-    return json({ ok: true, token, session: sessionPayload(a) });
+    return json({ ok: true, token, session: sessionPayload(a), deviceKey: deviceKey || undefined });
   }
 
   if (kind === 'parent' || kind === 'student') {
