@@ -113,6 +113,8 @@ async function auth(req, env, required = true) {
   ).bind(token).first();
   if (!s || s.expires_at < now()) { if (required) fail(401, 'انتهت الجلسة، سجّل الدخول من جديد.'); return null; }
   const [kind, phone] = String(s.srole).split('|');
+  if (kind === 'demostaff') return { token, kind: 'staff', userId: 0, sub: 'principal', name: 'عرض وشرح', phone: DEMO_PHONE, email: '', grades: [], rec: { name: 'عرض وشرح', contact: DEMO_PHONE }, demo: true };
+  if (kind === 'demoteacher') return { token, kind: 'teacher', userId: 0, sub: '', name: 'عرض وشرح', phone: DEMO_PHONE, email: '', grades: splitList(phone), rec: { name: 'عرض وشرح', subject: 'عرض وشرح', grades: phone || '' }, demo: true };
   if (kind === 'staff' || kind === 'teacher') {
     if (!s.user_id || !s.urole || isDisabled(s.ustatus)) fail(401, 'الحساب غير مفعّل.');
     return { token, kind, userId: s.user_id, sub: s.sub_role || '', name: s.uname, phone: s.uphone, email: s.uemail, grades: splitList(s.ugrades), rec: parse(s.uscope, {}) };
@@ -239,6 +241,28 @@ async function login(req, env) {
   const b = await body(req);
   const kind = b.kind;
 
+  // ===== رقم العرض والشرح (للمبرمج): يدخل كل النوافذ بالرقم فقط، بدون كلمة مرور وبدون إضافة من أحد =====
+  const demoPh = (kind === 'parent' || kind === 'student') ? normPhone(b.phone)
+    : (kind === 'staff' && !looksEmail(b.contact)) ? normPhone(b.contact) : '';
+  if (demoPh && demoPh === DEMO_PHONE) {
+    if (kind === 'parent' || kind === 'student') {
+      const s = await ensureDemoStudent(env);
+      const token = await createSession(env, { student_id: s.id, role: kind, phone: kind === 'parent' ? DEMO_PHONE : '' });
+      const session = kind === 'parent'
+        ? { role: 'parent', id: s.id, phone: DEMO_PHONE, name: s.parent_name || '' }
+        : { role: 'student', id: s.id, name: s.name, grade: s.grade, branch: s.branch || '' };
+      return json({ ok: true, token, session, student: studentOut(s, true) });
+    }
+    // نافذة الإدارة أو المعلم
+    if (b.want === 'teacher') {
+      const gl = await demoGrades(env);
+      const token = await createSession(env, { role: 'demoteacher|' + gl });
+      return json({ ok: true, token, session: { role: 'teacher', name: 'عرض وشرح', phone: DEMO_PHONE, subject: 'عرض وشرح', grades: gl } });
+    }
+    const token = await createSession(env, { role: 'demostaff' });
+    return json({ ok: true, token, session: { role: 'principal', name: 'عرض وشرح', contact: DEMO_PHONE } });
+  }
+
   if (kind === 'staff') {
     const raw = String(b.contact || '').trim();
     if (!raw) fail(400, 'أدخل رقم الجوال أو البريد.');
@@ -253,15 +277,7 @@ async function login(req, env) {
     const u = (want && live.find(x => x.role === want)) || live[0] || null;
     if (!u) { await logFail(env, who); fail(401, 'الرقم غير مسجّل في المنصة. تواصل مع إدارة المدرسة.'); }
     const pw = String(b.password || '');
-    // رقم العرض والشرح: بعد أول دخول بكلمة المرور من جهاز، يدخل من نفس الجهاز بالرقم فقط
-    const isDemoPhone = ph && !!(await env.DB.prepare("SELECT 1 FROM students WHERE id=?1 AND status='demo' AND parent_phone=?2").bind(DEMO_ID, ph).first());
-    let trusted = false;
-    if (isDemoPhone && !pw && b.deviceKey && u.pass_hash) {
-      trusted = !!(await env.DB.prepare('SELECT 1 FROM trusted_devices WHERE hash=?1 AND phone=?2').bind(await sha('dev:' + b.deviceKey), ph).first());
-    }
-    let deviceKey = '';
-    if (trusted) { /* دخول بدون كلمة مرور من جهاز موثوق */ }
-    else if (!u.pass_hash) {
+    if (!u.pass_hash) {
       // أول دخول: يعيّن كلمة مرور جديدة
       if (!b.newPassword) return json({ need_password: true, name: u.name });
       if (String(b.newPassword).length < 6) fail(400, 'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.');
@@ -270,13 +286,9 @@ async function login(req, env) {
       await logFail(env, who);
       fail(401, 'كلمة المرور غير صحيحة.');
     }
-    if (isDemoPhone && !trusted) {
-      deviceKey = randHex(24);
-      await env.DB.prepare('INSERT OR REPLACE INTO trusted_devices (hash,phone,created_at) VALUES (?1,?2,?3)').bind(await sha('dev:' + deviceKey), ph, now()).run();
-    }
     const a = { kind: u.role === 'teacher' ? 'teacher' : 'staff', userId: u.id, sub: u.sub_role || '', name: u.name, phone: u.phone, email: u.email, rec: parse(u.scope, {}) };
     const token = await createSession(env, { user_id: u.id, role: a.kind });
-    return json({ ok: true, token, session: sessionPayload(a), deviceKey: deviceKey || undefined });
+    return json({ ok: true, token, session: sessionPayload(a) });
   }
 
   if (kind === 'parent' || kind === 'student') {
@@ -306,7 +318,24 @@ async function login(req, env) {
 }
 
 /* ---------- حساب العرض والشرح: رقم خاص يدخل نافذة الطالب وولي الأمر باسم وهمي لا يظهر في سجلات المدرسة ---------- */
+async function demoGrades(env) {
+  const r = (await env.DB.prepare("SELECT grade FROM students WHERE COALESCE(status,'')<>'demo' GROUP BY grade ORDER BY COUNT(*) DESC LIMIT 6").all()).results || [];
+  const gs = r.map(x => x.grade).filter(Boolean);
+  return gs.length ? gs.join(',') : '';
+}
+async function ensureDemoStudent(env) {
+  let r = await env.DB.prepare("SELECT * FROM students WHERE id=?1").bind(DEMO_ID).first();
+  if (r && r.status === 'demo') return r;
+  const g = (await env.DB.prepare("SELECT grade FROM students WHERE COALESCE(status,'')<>'demo' GROUP BY grade ORDER BY COUNT(*) DESC LIMIT 1").first());
+  await env.DB.prepare(`INSERT INTO students (id,name,grade,stage,section,branch,parent_name,parent_rel,parent_phone,parent_phone2,status,created_at)
+    VALUES (?1,'طالب العرض والشرح',?2,'','','المركز الرئيسي','ولي أمر العرض','الأب',?3,'','demo',?4)
+    ON CONFLICT(id) DO UPDATE SET status='demo', parent_phone=excluded.parent_phone`)
+    .bind(DEMO_ID, (g && g.grade) || 'الأول', DEMO_PHONE, now()).run();
+  return await env.DB.prepare("SELECT * FROM students WHERE id=?1").bind(DEMO_ID).first();
+}
 const DEMO_ID = 'demo';
+const DEMO_PHONE = '735338195';  // رقم العرض والشرح: يدخل كل النوافذ بالرقم فقط
+const blockDemo = a => { if (a && a.demo) fail(403, 'حساب العرض والشرح للاطّلاع والشرح فقط — لا يمكن التعديل أو الحفظ منه.'); };
 async function demoGet(req, env) {
   const a = await auth(req, env);
   if (!(a.kind === 'staff' && a.sub === 'principal')) fail(403, 'هذا الإعداد من صلاحية مدير المدرسة.');
@@ -315,6 +344,7 @@ async function demoGet(req, env) {
 }
 async function demoSave(req, env) {
   const a = await auth(req, env);
+  blockDemo(a);
   if (!(a.kind === 'staff' && a.sub === 'principal')) fail(403, 'هذا الإعداد من صلاحية مدير المدرسة.');
   const b = await body(req);
   if (b.remove) { await env.DB.prepare('DELETE FROM students WHERE id=?1').bind(DEMO_ID).run(); return json({ ok: true }); }
@@ -332,6 +362,8 @@ async function demoSave(req, env) {
 
 async function changePassword(req, env) {
   const a = await auth(req, env);
+  blockDemo(a);
+  blockDemo(a);
   if (a.kind !== 'staff' && a.kind !== 'teacher') fail(403, 'غير مسموح.');
   const b = await body(req);
   const u = await env.DB.prepare('SELECT pass_hash FROM users WHERE id=?1').bind(a.userId).first();
@@ -399,6 +431,7 @@ async function data(req, env) {
 /* ---------- حفظ المحتوى المشترك ---------- */
 async function saveKv(req, env, key) {
   const a = await auth(req, env);
+  blockDemo(a);
   const rule = KV[key];
   if (!rule) fail(400, 'هذا النوع من البيانات غير مدعوم بعد.');
   const role = a.kind === 'teacher' ? 'teacher' : a.sub;
@@ -416,6 +449,7 @@ async function saveKv(req, env, key) {
 /* ---------- حفظ القوائم: الطلاب / المعلمون / الموظفون ---------- */
 async function saveCollection(req, env, col) {
   const a = await auth(req, env);
+  blockDemo(a);
   if (!staffCan(a, CAN[col])) {
     const who = { students: 'مدير المدرسة أو شؤون الطلاب أو الوكيل الفني', teachers: 'مدير المدرسة أو الوكيل الفني', staff: 'مدير المدرسة' }[col];
     fail(403, `تعديل هذه البيانات من صلاحية ${who}.`);
@@ -607,6 +641,7 @@ async function itemsGet(req, env, url) {
 
 async function itemsPost(req, env) {
   const a = await auth(req, env);
+  blockDemo(a);
   const b = await body(req);
   const ops = Array.isArray(b.ops) ? b.ops.slice(0, 400) : [];
   if (!ops.length) return json({ ok: true });
