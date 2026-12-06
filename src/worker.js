@@ -203,6 +203,8 @@ async function api(req, env, url) {
   }
   if (p === '/api/public' && m === 'GET') return publicData(env);
   if (p === '/api/data' && m === 'GET') return data(req, env);
+  if (p === '/api/demo' && m === 'GET') return demoGet(req, env);
+  if (p === '/api/demo' && m === 'POST') return demoSave(req, env);
   if (p === '/api/password' && m === 'POST') return changePassword(req, env);
 
   let mm;
@@ -265,8 +267,14 @@ async function login(req, env) {
   }
 
   if (kind === 'parent' || kind === 'student') {
-    const id = normId(b.id), ph = normPhone(b.phone);
-    if (!id || !ph) fail(400, 'أدخل رقم الجلوس ورقم جوال ولي الأمر.');
+    let id = normId(b.id); const ph = normPhone(b.phone);
+    if (!ph) fail(400, 'أدخل رقم جوال ولي الأمر.');
+    if (!id) {
+      // رقم العرض والشرح فقط يدخل بدون رقم جلوس
+      const d = await env.DB.prepare("SELECT id FROM students WHERE id=?1 AND status='demo' AND parent_phone=?2").bind(DEMO_ID, ph).first();
+      if (!d) fail(400, 'أدخل رقم جلوس الطالب ورقم جوال ولي الأمر.');
+      id = d.id;
+    }
     const who = 'sid:' + id;
     if (await tooManyFailures(env, who)) fail(429, 'محاولات كثيرة خاطئة. انتظر 15 دقيقة ثم حاول مرة أخرى.');
     const s = await env.DB.prepare('SELECT * FROM students WHERE id=?1').bind(id).first();
@@ -282,6 +290,31 @@ async function login(req, env) {
     return json({ ok: true, token, session, student: st });
   }
   fail(400, 'نوع الدخول غير معروف.');
+}
+
+/* ---------- حساب العرض والشرح: رقم خاص يدخل نافذة الطالب وولي الأمر باسم وهمي لا يظهر في سجلات المدرسة ---------- */
+const DEMO_ID = 'demo';
+async function demoGet(req, env) {
+  const a = await auth(req, env);
+  if (!(a.kind === 'staff' && a.sub === 'principal')) fail(403, 'هذا الإعداد من صلاحية مدير المدرسة.');
+  const r = await env.DB.prepare('SELECT * FROM students WHERE id=?1').bind(DEMO_ID).first();
+  return json({ demo: r ? { phone: r.parent_phone || '', name: r.name, parentName: r.parent_name || '', grade: r.grade, on: r.status === 'demo' } : null });
+}
+async function demoSave(req, env) {
+  const a = await auth(req, env);
+  if (!(a.kind === 'staff' && a.sub === 'principal')) fail(403, 'هذا الإعداد من صلاحية مدير المدرسة.');
+  const b = await body(req);
+  if (b.remove) { await env.DB.prepare('DELETE FROM students WHERE id=?1').bind(DEMO_ID).run(); return json({ ok: true }); }
+  const ph = normPhone(b.phone), name = String(b.name || '').trim().slice(0, 80), grade = String(b.grade || '').trim().slice(0, 40);
+  if (!ph || !name || !grade) fail(400, 'أدخل الرقم واسم الطالب والصف.');
+  const real = await env.DB.prepare("SELECT id FROM students WHERE (parent_phone=?1 OR parent_phone2=?1) AND COALESCE(status,'')<>'demo' LIMIT 1").bind(ph).first();
+  if (real) fail(400, 'هذا الرقم مسجّل ولي أمر لطالب حقيقي. استخدم رقماً آخر.');
+  await env.DB.prepare(`INSERT INTO students (id,name,grade,stage,section,branch,parent_name,parent_rel,parent_phone,parent_phone2,status,created_at)
+    VALUES (?1,?2,?3,'','','المركز الرئيسي',?4,'الأب',?5,'','demo',?6)
+    ON CONFLICT(id) DO UPDATE SET name=excluded.name, grade=excluded.grade, parent_name=excluded.parent_name, parent_phone=excluded.parent_phone, status='demo'`)
+    .bind(DEMO_ID, name, grade, String(b.parentName || '').trim().slice(0, 80), ph, now()).run();
+  await audit(env, a, 'save', 'demo', DEMO_ID, {});
+  return json({ ok: true });
 }
 
 async function changePassword(req, env) {
@@ -325,7 +358,7 @@ async function data(req, env) {
     env.DB.prepare("SELECT id,role,sub_role,name,scope FROM users WHERE role='teacher'"),
   ];
   const isStaff = a.kind === 'staff', isTeacher = a.kind === 'teacher';
-  if (isStaff || isTeacher) stmts.push(env.DB.prepare('SELECT * FROM students ORDER BY grade, name'));
+  if (isStaff || isTeacher) stmts.push(env.DB.prepare("SELECT * FROM students WHERE COALESCE(status,'')<>'demo' ORDER BY grade, name"));
   else if (a.kind === 'parent') stmts.push(env.DB.prepare('SELECT * FROM students WHERE parent_phone=?1 OR parent_phone2=?1').bind(a.phone));
   else stmts.push(env.DB.prepare('SELECT * FROM students WHERE id=?1').bind(a.studentId));
   if (isStaff) stmts.push(env.DB.prepare("SELECT id,role,sub_role,name,scope FROM users WHERE role='staff'"));
