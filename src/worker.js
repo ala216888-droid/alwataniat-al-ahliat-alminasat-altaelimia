@@ -16,6 +16,7 @@ const KV = {
   wataniya_about_content: { read: 'public', write: ['principal', 'tech_deputy'] },
   wataniya_ticker_v1: { read: 'public', write: ['principal', 'tech_deputy', 'student_affairs', 'supervisor'] },
   wataniya_school_logo: { read: 'public', write: ['principal'] },
+  wataniya_principal_signature: { read: 'public', write: ['principal'] },
   wataniya_calendar_events_v1: { read: 'public', write: ['principal', 'tech_deputy', 'student_affairs'] },
   wataniya_annual_calendar: { read: 'public', write: ['principal', 'tech_deputy', 'student_affairs'] },
   wataniya_media: { read: 'public', write: ['principal', 'tech_deputy', 'student_affairs', 'supervisor'] },
