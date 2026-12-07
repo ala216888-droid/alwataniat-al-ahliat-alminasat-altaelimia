@@ -534,8 +534,7 @@ async function saveUsers(env, a, col, upserts, deletes) {
     const after = existing.filter(x => !del.includes(String(x.id))).map(x => x.sub_role);
     const principalsLeft = after.filter(s => s === 'principal').length + upserts.filter(u => !u._sid && u.role === 'principal').length;
     const demoted = upserts.filter(u => u._sid && byId.get(String(u._sid)) && byId.get(String(u._sid)).sub_role === 'principal' && u.role !== 'principal').length;
-    if (principalsLeft - demoted < 1) fail(400, 'لا يمكن حذف آخر حساب لمدير المدرسة.');
-    if (del.includes(String(a.userId))) fail(400, 'لا يمكنك حذف حسابك وأنت مسجل الدخول به.');
+    if (principalsLeft - demoted < 1) fail(400, 'لا يمكن حذف آخر حساب لمدير المدرسة. أضف مديراً آخر أولاً.');
   }
   if (del.length) {
     stmts.push(env.DB.prepare('DELETE FROM sessions WHERE user_id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(del.map(Number))));
