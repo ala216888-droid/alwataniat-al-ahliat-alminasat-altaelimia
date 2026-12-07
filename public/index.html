@@ -815,8 +815,8 @@ footer .dk-credit{display:flex;width:max-content;max-width:100%}
 <section class="view" id="staff-roles">
 <div class="page-head"><h1>المستخدمون والصلاحيات</h1><span class="eyebrow">لكل مستخدم في الإدارة صلاحية محددة لا يتجاوزها</span></div>
 <div class="sr-grid" id="sr-matrix"></div>
-<div class="panel" style="margin-top:16px"><h3>إضافة مستخدم إداري</h3><div class="form-grid"><input id="sr-name" placeholder="الاسم"><input id="sr-contact" placeholder="رقم الهاتف أو البريد" inputmode="email"><select id="sr-role"></select></div><button type="button" class="action-btn" id="sr-add" style="margin-top:10px">إضافة المستخدم</button></div>
-<div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>الاسم</th><th>الهاتف / البريد</th><th>الصلاحية</th><th></th></tr></thead><tbody id="sr-table"></tbody></table></div>
+<div class="panel" style="margin-top:16px"><h3>إضافة مستخدم إداري</h3><div class="form-grid"><input id="sr-name" placeholder="الاسم"><input id="sr-contact" placeholder="رقم الهاتف أو البريد" inputmode="email"><select id="sr-role"></select><select id="sr-branch" title="الفرع"></select></div><button type="button" class="action-btn" id="sr-add" style="margin-top:10px">إضافة المستخدم</button></div>
+<div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>الاسم</th><th>الهاتف / البريد</th><th>الصلاحية</th><th>الفرع</th><th></th></tr></thead><tbody id="sr-table"></tbody></table></div>
 </section>
 <section class="view" id="att-review">
 <div class="page-head"><h1>اعتماد الحضور</h1><span class="eyebrow">يراجع مسؤول الغياب تحضير المعلمين ثم يعتمده فيظهر لأولياء الأمور</span></div>
@@ -2850,9 +2850,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.ge
  const _p=window.paintPage;window.paintPage=function(id){_p(id);try{restrict()}catch(e){}if(id==='staff-roles')renderStaff();if(id==='students-admin')setTimeout(decorateSA,0)};
  /* صفحة المستخدمين والصلاحيات */
  function renderStaff(){$('sr-matrix').innerHTML=Object.entries(ROLES).map(([k,r])=>`<div class="sr-card ${r.full?'full':''}"><h3>${r.n}<span>${readStore(SKEY).filter(u=>u.role===k).length} مستخدم</span></h3><p>${r.d}</p><ul>${r.list.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
-  $('sr-role').innerHTML=Object.entries(ROLES).map(([k,r])=>`<option value="${k}">${r.n}</option>`).join('');
-  const me=sess();$('sr-table').innerHTML=readStore(SKEY).map((u,i)=>`<tr><td>${esc(u.name)}</td><td>${esc(u.contact)}</td><td><select data-sr="${i}">${Object.entries(ROLES).map(([k,r])=>`<option value="${k}" ${k===u.role?'selected':''}>${r.n}</option>`).join('')}</select></td><td>${normalizeContact(u.contact)===normalizeContact(me.contact)?`<small class="muted-note">حسابك</small> <button type="button" data-srdel="${i}" data-self="1">حذف وخروج</button>`:`<button type="button" data-srdel="${i}">حذف</button>`}</td></tr>`).join('')}
- document.addEventListener('click',e=>{if(e.target.id==='sr-add'){const n=$('sr-name').value.trim(),c=$('sr-contact').value.trim(),r=$('sr-role').value;if(!n||!c){alert('أدخل الاسم ورقم الهاتف أو البريد.');return}const a=readStore(SKEY);if(a.some(u=>normalizeContact(u.contact)===normalizeContact(c))){alert('هذا الرقم أو البريد مسجل لمستخدم آخر.');return}a.push({name:n,contact:c,role:r});writeStore(SKEY,a);$('sr-name').value='';$('sr-contact').value='';renderStaff();alert('تمت إضافة المستخدم بصلاحية '+ROLES[r].n+'.')}
+  $('sr-role').innerHTML=Object.entries(ROLES).map(([k,r])=>`<option value="${k}">${r.n}</option>`).join('');if($('sr-branch')&&window.BRANCHES){$('sr-branch').innerHTML='<option value="">جميع الفروع</option>'+BRANCHES.map(b=>`<option value="${b}">${b}</option>`).join('')}
+  const me=sess();$('sr-table').innerHTML=readStore(SKEY).map((u,i)=>`<tr><td>${esc(u.name)}</td><td>${esc(u.contact)}</td><td><select data-sr="${i}">${Object.entries(ROLES).map(([k,r])=>`<option value="${k}" ${k===u.role?'selected':''}>${r.n}</option>`).join('')}</select></td><td>${window.branchSelect?branchSelect(u.branch,i):''}</td><td>${normalizeContact(u.contact)===normalizeContact(me.contact)?`<small class="muted-note">حسابك</small> <button type="button" data-srdel="${i}" data-self="1">حذف وخروج</button>`:`<button type="button" data-srdel="${i}">حذف</button>`}</td></tr>`).join('')}
+ document.addEventListener('click',e=>{if(e.target.id==='sr-add'){const n=$('sr-name').value.trim(),c=$('sr-contact').value.trim(),r=$('sr-role').value;if(!n||!c){alert('أدخل الاسم ورقم الهاتف أو البريد.');return}const a=readStore(SKEY);if(a.some(u=>normalizeContact(u.contact)===normalizeContact(c))){alert('هذا الرقم أو البريد مسجل لمستخدم آخر.');return}a.push({name:n,contact:c,role:r,branch:(document.getElementById('sr-branch')?document.getElementById('sr-branch').value:'')});writeStore(SKEY,a);$('sr-name').value='';$('sr-contact').value='';renderStaff();alert('تمت إضافة المستخدم بصلاحية '+ROLES[r].n+'.')}
   const d=e.target.closest('[data-srdel]');if(d){const a=readStore(SKEY),i=+d.dataset.srdel,u=a[i];if(!u)return;
    if(u.role==='principal'&&a.filter(x=>x.role==='principal').length<=1){alert('لا يمكن حذف آخر مدير مدرسة. أضف مديراً آخر أولاً ثم احذف هذا الحساب.');return}
    const self=d.dataset.self;
@@ -2860,6 +2860,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.ge
    a.splice(i,1);writeStore(SKEY,a);
    if(self){const b=d;b.disabled=true;b.textContent='جارٍ الخروج…';setTimeout(()=>{try{['wataniya_student_session_v1','wataniya_parent_session_v1','wataniya_exam_session_v1'].forEach(k=>localStorage.removeItem(k));if(window.examLogout)examLogout()}catch(_){}location.reload()},1600)}else renderStaff()}});
  document.addEventListener('change',e=>{const s=e.target.closest('[data-sr]');if(!s)return;const a=readStore(SKEY);a[+s.dataset.sr].role=s.value;writeStore(SKEY,a);renderStaff()});
+ document.addEventListener('change',e=>{const b=e.target.closest('[data-srb]');if(!b)return;const a=readStore(SKEY);a[+b.dataset.srb].branch=b.value;writeStore(SKEY,a)});
  /* قراءة ملفات Excel / CSV / النص الملصوق */
  function parseText(t){return String(t||'').split(/\r?\n/).map(l=>l.split(/\t|,|;|،/).map(c=>c.trim())).filter(r=>r.some(Boolean))}window._sheetRead=f=>readFile(f);window._sheetParse=parseText;
  function readFile(f){return new Promise((ok,no)=>{const fr=new FileReader();if(/\.xlsx?$/i.test(f.name)){if(!window.XLSX){no('تعذر قراءة ملف Excel على هذا الجهاز. احفظه بصيغة CSV أو انسخ الصفوف والصقها.');return}fr.onload=()=>{try{const wb=XLSX.read(fr.result,{type:'array'});ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}).map(r=>r.map(c=>String(c).trim())).filter(r=>r.some(Boolean)))}catch(e){no('تعذر قراءة الملف.')}};fr.readAsArrayBuffer(f)}else{fr.onload=()=>ok(parseText(fr.result));fr.readAsText(f,'utf-8')}})}
@@ -4559,8 +4560,20 @@ body.sx-open{padding-bottom:110px}
  function teacherLimits(){const s=sess(),k=NP(s.phone)||String(s.email||s.contact||'').trim().toLowerCase();if(!k)return null;const c=secCfg(),lim={};let any=false;
   Object.keys(c).forEach(g=>(c[g]||[]).forEach(x=>{if((x.tch||[]).includes(k)){(lim[g]=lim[g]||[]).push(x.n);any=true}}));return any?lim:null}
  window.teacherSectionLimits=teacherLimits;
+ /* ---- الفروع: كل مستخدم يرى طلاب فرعه فقط (ما عدا المدير والمالية والمشرف التعليمي) ---- */
+ window.BRANCHES=['المركز الرئيسي','الملحق','حول البن'];
+ const normBr=v=>String(v==null?'':v).replace(/^فرع\s+/,'').replace(/[ً-ْ]/g,'').replace(/\s+/g,' ').trim();
+ window.branchSelect=(cur,i)=>`<select data-srb="${i}"><option value="">جميع الفروع</option>${window.BRANCHES.map(b=>`<option value="${b}" ${b===cur?'selected':''}>${b}</option>`).join('')}</select>`;
+ const BR_ALL=['principal','financial','supervisor'];
+ window.myBranch=function(){try{const r=role();
+   if(r==='teacher'){const s=sess(),k=NP(s.phone||s.contact),nm=AN(s.name||'');const T=(typeof readTeachers==='function'?readTeachers():[]);let t=T.find(x=>x.phone&&NP(x.phone)===k)||T.find(x=>AN(x.name)===nm);return t&&t.branch?normBr(t.branch):''}
+   if(r==='admin'){const sb=sub();if(BR_ALL.includes(sb))return '';const s=sess(),mc=(window.normalizeContact?normalizeContact(s.contact):String(s.contact||''));const u=rs('wataniya_staff_v1').find(x=>(window.normalizeContact?normalizeContact(x.contact):x.contact)===mc);return (u&&u.branch)?normBr(u.branch):''}
+   return ''}catch(_){return ''}};
  const _rsOrig=window.readStore;
- if(_rsOrig&&!_rsOrig._v91){window.readStore=function(k){const v=_rsOrig.apply(this,arguments);if(k!==RK||!Array.isArray(v))return v;try{if(role()!=='teacher')return v;const lim=teacherLimits();if(!lim)return v;return v.filter(x=>!lim[x.grade]||!x.section||lim[x.grade].includes(x.section))}catch(_){return v}};window.readStore._v91=1}
+ if(_rsOrig&&!_rsOrig._v91){window.readStore=function(k){let v=_rsOrig.apply(this,arguments);if(k!==RK||!Array.isArray(v))return v;
+   try{const br=myBranch();if(br)v=v.filter(x=>!x.branch||normBr(x.branch)===br)}catch(_){}
+   try{if(role()==='teacher'){const lim=teacherLimits();if(lim)v=v.filter(x=>!lim[x.grade]||!x.section||lim[x.grade].includes(x.section))}}catch(_){}
+   return v};window.readStore._v91=1}
  function canEditStudents(){return role()==='admin'&&['principal','student_affairs','secretary','tech_deputy'].includes(sub())}
 
  /* لوحة إعداد الشعب والمواد داخل «سجل الطلاب» */
