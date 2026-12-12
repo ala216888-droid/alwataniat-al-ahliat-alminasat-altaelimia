@@ -212,6 +212,12 @@ async function api(req, env, url) {
   if (p === '/api/password' && m === 'POST') return changePassword(req, env);
 
   let mm;
+  if (p === '/api/exams/mine' && m === 'GET') return examsMine(req, env);
+  if (p === '/api/exam' && m === 'POST') return examCreate(req, env);
+  if ((mm = p.match(/^\/api\/exam\/([A-Za-z0-9]{3,16})$/)) && m === 'GET') return examGet(req, env, mm[1]);
+  if ((mm = p.match(/^\/api\/exam\/([A-Za-z0-9]{3,16})\/verify$/)) && m === 'POST') return examVerify(req, env, mm[1]);
+  if ((mm = p.match(/^\/api\/exam\/([A-Za-z0-9]{3,16})\/submit$/)) && m === 'POST') return examSubmit(req, env, mm[1]);
+  if ((mm = p.match(/^\/api\/exam\/([A-Za-z0-9]{3,16})\/responses$/)) && m === 'GET') return examResponses(req, env, mm[1]);
   if ((mm = p.match(/^\/api\/col\/(students|teachers|staff)$/)) && m === 'POST') return saveCollection(req, env, mm[1]);
   if ((mm = p.match(/^\/api\/kv\/([a-z0-9_]+)$/)) && m === 'PUT') return saveKv(req, env, mm[1]);
   if ((mm = p.match(/^\/api\/users\/(\d+)\/reset$/)) && m === 'POST') return resetPassword(req, env, +mm[1]);
@@ -445,6 +451,105 @@ async function saveKv(req, env, key) {
   await env.DB.prepare('INSERT INTO content (key,value,updated_at) VALUES (?1,?2,?3) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at')
     .bind(key, value, now()).run();
   return json({ ok: true });
+}
+
+/* ---------- الاختبارات: رابط قصير + تصحيح تلقائي + جمع الإجابات ---------- */
+const EXAM_PREFIX = 'exam_', RESP_PREFIX = 'examresp_';
+const EXAM_AUTO_TYPES = ['اختيار من متعدد', 'صح أو خطأ', 'إجابة قصيرة', 'أكمل الفراغ'];
+function examCode() { const C = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 6; i++) s += C[Math.floor(Math.random() * C.length)]; return s; }
+function examClean(t) { return String(t == null ? '' : t).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g, ' ').trim().toLowerCase(); }
+async function examFindStudent(env, ex, seatRaw) {
+  const id = normId(seatRaw || '');
+  if (!id) return { err: 'أدخل رقم الجلوس للدخول إلى الاختبار.' };
+  const st = await env.DB.prepare('SELECT id,name,grade,status FROM students WHERE id=?1').bind(id).first();
+  if (!st || st.status === 'demo' || st.status === 'disabled') return { err: 'رقم الجلوس غير مسجّل في المدرسة. هذا الاختبار مخصّص لطلاب المدرسة المسجّلين فقط.' };
+  if (ex && ex.grade && st.grade && String(ex.grade).trim() !== String(st.grade).trim()) return { err: 'رقم الجلوس لا يخص صف هذا الاختبار (' + ex.grade + ').' };
+  return { student: st };
+}
+async function examVerify(req, env, code) {
+  const r = await env.DB.prepare('SELECT value FROM content WHERE key=?1').bind(EXAM_PREFIX + code).first();
+  if (!r) fail(404, 'الاختبار غير موجود.');
+  const ex = JSON.parse(r.value); const b = await body(req);
+  const f = await examFindStudent(env, ex, b && b.seat);
+  if (f.err) fail(403, f.err);
+  return json({ ok: true, name: f.student.name, grade: f.student.grade });
+}
+
+async function examCreate(req, env) {
+  const a = await auth(req, env); blockDemo(a);
+  if (!(a.kind === 'staff' || a.kind === 'teacher')) fail(403, 'إنشاء الاختبار من صلاحية المعلم أو الإدارة.');
+  const b = await body(req);
+  if (!b || !Array.isArray(b.q) || !b.q.length) fail(400, 'لا توجد أسئلة في الاختبار.');
+  const exam = { v: 1, school: b.school || '', subject: b.subject || '', grade: b.grade || '', type: b.type || '', duration: b.duration || '', teacher: b.teacher || '', phone: b.phone || '', q: b.q.slice(0, 200), createdBy: String((a.userId != null ? a.userId : a.phone) || ''), createdAt: now() };
+  const value = JSON.stringify(exam);
+  if (value.length > MAX_KV_BYTES) fail(413, 'حجم الاختبار كبير جداً. قلّل الصور أو استخدم روابط بدل رفع الملفات.');
+  let code = '';
+  for (let t = 0; t < 8; t++) { code = examCode(); const ex = await env.DB.prepare('SELECT 1 FROM content WHERE key=?1').bind(EXAM_PREFIX + code).first(); if (!ex) break; }
+  await env.DB.prepare('INSERT INTO content (key,value,updated_at) VALUES (?1,?2,?3) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').bind(EXAM_PREFIX + code, value, now()).run();
+  return json({ ok: true, code });
+}
+
+async function examGet(req, env, code) {
+  const r = await env.DB.prepare('SELECT value FROM content WHERE key=?1').bind(EXAM_PREFIX + code).first();
+  if (!r) fail(404, 'الاختبار غير موجود أو أُزيل.');
+  const ex = JSON.parse(r.value);
+  const pub = { v: ex.v, school: ex.school, subject: ex.subject, grade: ex.grade, type: ex.type, duration: ex.duration, teacher: ex.teacher, q: (ex.q || []).map(q => ({ type: q.type, prompt: q.prompt, mark: q.mark, options: q.options, passage: q.passage, subquestions: q.subquestions, image: q.image, audio: q.audio, video: q.video, optionImages: q.optionImages })) };
+  return json({ ok: true, exam: pub });
+}
+
+async function examSubmit(req, env, code) {
+  const r = await env.DB.prepare('SELECT value FROM content WHERE key=?1').bind(EXAM_PREFIX + code).first();
+  if (!r) fail(404, 'الاختبار غير موجود.');
+  const ex = JSON.parse(r.value); const b = await body(req);
+  const seat = String((b && b.seat) || '').slice(0, 20).trim();
+  const f = await examFindStudent(env, ex, seat);
+  if (f.err) fail(403, f.err);
+  const name = (f.student.name || String((b && b.name) || '').slice(0, 80).trim() || 'طالب');
+  const answers = Array.isArray(b.answers) ? b.answers.map(x => String(x == null ? '' : x).slice(0, 2000)) : [];
+  let score = 0, autoTotal = 0, manualTotal = 0;
+  (ex.q || []).forEach((q, i) => { const mk = +q.mark || 0; if (EXAM_AUTO_TYPES.includes(q.type) && q.answer) { autoTotal += mk; if (examClean(answers[i]) === examClean(q.answer)) score += mk; } else manualTotal += mk; });
+  const rk = RESP_PREFIX + code;
+  const cur = await env.DB.prepare('SELECT value FROM content WHERE key=?1').bind(rk).first();
+  let arr = []; if (cur) { try { arr = JSON.parse(cur.value) || []; } catch (_) {} }
+  if (arr.length >= 3000) fail(429, 'تم استلام الحد الأقصى من الإجابات لهذا الاختبار.');
+  arr.push({ name, seat, answers, score, autoTotal, manualTotal, at: now() });
+  const value = JSON.stringify(arr);
+  if (value.length <= MAX_KV_BYTES) {
+    await env.DB.prepare('INSERT INTO content (key,value,updated_at) VALUES (?1,?2,?3) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').bind(rk, value, now()).run();
+  }
+  return json({ ok: true, score, autoTotal, manualTotal });
+}
+
+async function examResponses(req, env, code) {
+  const a = await auth(req, env);
+  if (!(a.kind === 'staff' || a.kind === 'teacher')) fail(403, 'عرض الإجابات من صلاحية المعلم أو الإدارة.');
+  const [r, ex] = await env.DB.batch([
+    env.DB.prepare('SELECT value FROM content WHERE key=?1').bind(RESP_PREFIX + code),
+    env.DB.prepare('SELECT value FROM content WHERE key=?1').bind(EXAM_PREFIX + code),
+  ]);
+  const resp = (r.results && r.results[0]) ? JSON.parse(r.results[0].value) : [];
+  const exam = (ex.results && ex.results[0]) ? JSON.parse(ex.results[0].value) : null;
+  return json({ ok: true, responses: resp, exam });
+}
+
+async function examsMine(req, env) {
+  const a = await auth(req, env);
+  if (!(a.kind === 'staff' || a.kind === 'teacher')) fail(403, 'عرض التقارير من صلاحية المعلم أو الإدارة.');
+  const mine = String((a.userId != null ? a.userId : a.phone) || '');
+  const rows = (await env.DB.prepare("SELECT key,value FROM content WHERE key LIKE 'exam\\_%' ESCAPE '\\'").all()).results || [];
+  const respRows = (await env.DB.prepare("SELECT key,value FROM content WHERE key LIKE 'examresp\\_%' ESCAPE '\\'").all()).results || [];
+  const respMap = {};
+  respRows.forEach(r => { try { respMap[r.key.slice(RESP_PREFIX.length)] = JSON.parse(r.value) || []; } catch (_) {} });
+  const out = [];
+  for (const r of rows) {
+    let ex; try { ex = JSON.parse(r.value); } catch (_) { continue; }
+    const code = r.key.slice(EXAM_PREFIX.length);
+    if (a.kind === 'teacher' && String(ex.createdBy || '') !== mine) continue;
+    const resp = respMap[code] || [];
+    out.push({ code, subject: ex.subject || '', grade: ex.grade || '', type: ex.type || '', teacher: ex.teacher || '', createdAt: ex.createdAt || '', total: (ex.q || []).reduce((n, q) => n + (+q.mark || 0), 0), count: resp.length, questions: (ex.q || []).map(q => ({ type: q.type, prompt: q.prompt, mark: q.mark })), responses: resp });
+  }
+  out.sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
+  return json({ ok: true, exams: out });
 }
 
 /* ---------- حفظ القوائم: الطلاب / المعلمون / الموظفون ---------- */
