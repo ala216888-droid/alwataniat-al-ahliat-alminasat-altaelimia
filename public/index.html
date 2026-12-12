@@ -155,6 +155,18 @@ th{background:#FAF2FA;color:var(--purple-dark)}.empty-row{text-align:center;colo
 @media(max-width:700px){.topbar{padding:0 13px;height:66px}.top-center{display:none}.brand{font-size:13px}.shell{display:flex;flex-direction:column;padding:12px}.sidebar{position:static;order:0;display:flex;overflow:auto;white-space:nowrap;padding:8px;border-radius:15px}.side-title{display:none}.nav{width:auto;flex:none;padding:10px;font-size:11px}.nav.active{border-right:0;border-bottom:3px solid var(--orange);padding:10px}.nav .ico{display:none}.main{order:1}.hero{padding:23px;min-height:190px}.hero h2{font-size:23px}.hero p{font-size:12px}.school-image{width:90px;height:90px;font-size:10px}.school-image span{font-size:27px}.intro-grid,.lower-grid{grid-template-columns:1fr}.dashboard-grid{grid-template-columns:1fr}.dashboard-grid .card:last-child{grid-column:auto}.stage-grid,.grade-list{grid-template-columns:1fr 1fr}.page-head h1{font-size:21px}}
 
 .teacher-toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.exam-reports{margin-top:22px;background:#fff;border:1.5px solid #EFE6F2;border-radius:16px;padding:16px}
+.rep-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.rep-head h3{margin:0;color:#5A1C5E;font-size:17px}
+.rep-class{margin-top:14px;border:1px solid #ECD8ED;border-radius:14px;overflow:hidden}
+.rep-class-h{background:#84298A;color:#fff;padding:9px 13px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.rep-class-h span{font-size:12px;opacity:.9}
+.rep-exam{padding:10px 12px;border-top:1px solid #F1E6F2}
+.rep-exam-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;color:#5A1C5E;font-size:13.5px}
+.rep-exam-h span{background:#F5EAF6;color:#84298A;border-radius:20px;padding:2px 10px;font-size:12px}
+.rep-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.rep-tbl th{background:#5A1C5E;color:#fff;padding:6px 5px;font-size:12px}
+.rep-tbl td{border:1px solid #ECDCED;padding:6px;text-align:center}
 .teacher-toolbar input{flex:1;min-width:220px;padding:11px 13px;border:1px solid #EBDFEC;border-radius:11px;font:inherit;font-size:12px}
 .secondary-action{background:#fff!important;color:var(--purple)!important;border:1px solid #E6CDE7!important;display:inline-flex;align-items:center;cursor:pointer}
 .import-label{cursor:pointer}
@@ -675,10 +687,12 @@ footer .dk-credit{display:flex;width:max-content;max-width:100%}
 </div>
 </div>
 <h3>اختباراتي المحفوظة</h3><div class="exam-list" id="teacher-exam-list"></div>
+<div class="exam-reports" id="exam-reports"><div class="rep-head"><h3>📋 التقارير — إجابات الطلاب</h3><button type="button" class="action-btn secondary-action" id="rep-refresh" onclick="renderReports()">تحديث</button></div><div id="rep-body"><p class="muted-note">تظهر هنا تقارير إجابات الطلاب لكل صف تدرّسه. أنشئ اختباراً أو نشاطاً صفياً، انسخ رابطه للطلاب، وستصل إجاباتهم هنا تلقائياً وتُصحَّح آلياً — دون الحاجة لإرسالها عبر واتساب.</p></div></div>
 </div>
 <div id="exam-manager-area" style="display:none">
 <div class="exam-toolbar"><div><span class="eyebrow">صلاحية مدير المدرسة</span><h3>متابعة جميع الاختبارات</h3><p class="muted">عرض جميع الاختبارات المحفوظة.</p></div><button class="action-btn secondary-action" onclick="examLogout()">إغلاق</button></div>
 <div class="exam-list" id="manager-exam-list"></div>
+<div class="exam-reports" id="exam-reports-m"><div class="rep-head"><h3>📋 التقارير — إجابات الطلاب (كل المعلمين)</h3><button type="button" class="action-btn secondary-action" onclick="renderReports()">تحديث</button></div><div id="rep-body-m"><p class="muted-note">تظهر هنا تقارير إجابات الطلاب لكل اختبار أُنشئ في المنصة.</p></div></div>
 </div>
 
 </section>
@@ -973,7 +987,26 @@ function examMessage(s){document.getElementById('exam-login-message').textConten
 async function setupTeacherPin(){try{const contact=document.getElementById('exam-contact').value.trim(),pin=document.getElementById('exam-pin').value;if(!contact||!pin){examMessage('أدخل رقم الهاتف أو البريد والرقم السري الذي تريد تعيينه.');return}if(pin.length<6){examMessage('يجب ألا يقل الرقم السري عن 6 خانات.');return}const t=examContactTeacher(contact);if(!t){examMessage('لم يتم العثور على هذا الرقم أو البريد في سجل المعلمين.');return}const pins=readJsonLocal(examPinKey,{});pins[normalizeContact(t.phone||t.email)]=await sha256(pin+'|'+normalizeContact(t.phone||t.email));localStorage.setItem(examPinKey,JSON.stringify(pins));document.getElementById('exam-pin').value='';examMessage('تم تعيين الرقم السري بنجاح. يمكنك الآن تسجيل الدخول.')}catch(e){examMessage(e.message)}}
 async function teacherExamLogin(){try{const contact=document.getElementById('exam-contact').value.trim(),pin=document.getElementById('exam-pin').value,t=examContactTeacher(contact);if(!t){examMessage('بيانات الدخول غير مطابقة لسجل المعلمين.');return}if((t.status||'نشط')!=='نشط'){examMessage('الحساب غير نشط. يرجى مراجعة الإدارة.');return}const key=normalizeContact(t.phone||t.email),pins=readJsonLocal(examPinKey,{});if(!pins[key]){examMessage('لم يتم تعيين رقم سري لهذا الحساب بعد. استخدمي خيار إنشاء الرقم السري.');return}if(await sha256(pin+'|'+key)!==pins[key]){examMessage('الرقم السري غير صحيح.');return}const session={role:'teacher',contact:key,name:t.name,phone:t.phone,email:t.email,subject:t.subject,grades:t.grades};localStorage.setItem(examSessionKey,JSON.stringify(session));showExamArea('teacher',session)}catch(e){examMessage(e.message)}}
 function managerExamPreview(){const session={role:'principal',name:'مدير المدرسة'};localStorage.setItem(examSessionKey,JSON.stringify(session));showExamArea('manager',session);renderTeachers();renderResultApprovals();renderSettingsTeacherList()}
-function showExamArea(role,s){document.getElementById('exam-login').style.display='none';document.getElementById('exam-teacher-area').classList.toggle('logged-in',role==='teacher');document.getElementById('exam-teacher-area').style.display=role==='teacher'?'block':'none';document.getElementById('exam-manager-area').style.display=role==='manager'?'block':'none';document.getElementById('exam-editor').style.display='none';if(role==='teacher'){document.getElementById('exam-teacher-name').textContent=s.name;document.getElementById('exam-teacher-meta').textContent=[s.phone,s.email,s.subject,s.grades].filter(Boolean).join(' · ');initExamEditorForTeacher(s);renderExamArchive('teacher',s)}else renderExamArchive('manager',s)}
+window.renderReports=async function(){
+  const tArea=document.getElementById('exam-teacher-area');
+  const isT=tArea&&tArea.style.display!=='none'&&tArea.classList.contains('logged-in');
+  const box=document.getElementById(isT?'rep-body':'rep-body-m')||document.getElementById('rep-body')||document.getElementById('rep-body-m');
+  if(!box)return;
+  const E=window.esc||(x=>String(x==null?'':x));
+  if(!window.cloudCall){box.innerHTML='<p class="muted-note">ميزة التقارير تعمل عند فتح المنصة من رابطها على الإنترنت (watan.pro).</p>';return}
+  box.innerHTML='<p class="muted-note">جارٍ جلب التقارير...</p>';
+  let d;try{d=await cloudCall('/exams/mine')}catch(e){box.innerHTML='<p class="muted-note">تعذّر جلب التقارير. تأكد من الإنترنت وتسجيل الدخول.</p>';return}
+  const ex=(d&&d.exams)||[];
+  if(!ex.length){box.innerHTML='<p class="muted-note">لا توجد تقارير بعد. أنشئ اختباراً أو نشاطاً صفياً وانسخ رابطه للطلاب، وستظهر إجاباتهم هنا تلقائياً.</p>';return}
+  const groups={};ex.forEach(e=>{const g=e.grade||'بدون صف';(groups[g]=groups[g]||[]).push(e)});
+  box.innerHTML=Object.keys(groups).map(g=>{const items=groups[g];const tr=items.reduce((n,e)=>n+(e.count||0),0);
+    return `<div class="rep-class"><div class="rep-class-h"><b>تقرير صف ${E(g)}</b><span>${items.length} اختبار · ${tr} إجابة</span></div>${items.map(repExamCard).join('')}</div>`}).join('');
+};
+function repExamCard(e){const E=window.esc||(x=>String(x==null?'':x));
+  const rows=(e.responses||[]).slice().sort((a,b)=>(b.score||0)-(a.score||0)).map(r=>`<tr><td>${E(r.name||'')}</td><td>${E(r.seat||'')}</td><td><b>${r.score||0}</b> / ${r.autoTotal||0}</td><td>${r.manualTotal?('+'+r.manualTotal):'—'}</td></tr>`).join('');
+  return `<div class="rep-exam"><div class="rep-exam-h"><b>${E(e.subject||'اختبار')}${e.type?' — '+E(e.type):''}</b><span>${e.count||0} طالب</span></div>${e.count?`<div class="table-wrap"><table class="rep-tbl"><thead><tr><th>الطالب</th><th>رقم الجلوس</th><th>الدرجة الآلية</th><th>يصححه المعلم</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="muted-note" style="margin:6px 0">لم يسلّم أي طالب هذا الاختبار بعد.</p>'}</div>`;
+}
+function showExamArea(role,s){document.getElementById('exam-login').style.display='none';document.getElementById('exam-teacher-area').classList.toggle('logged-in',role==='teacher');document.getElementById('exam-teacher-area').style.display=role==='teacher'?'block':'none';document.getElementById('exam-manager-area').style.display=role==='manager'?'block':'none';document.getElementById('exam-editor').style.display='none';if(role==='teacher'){document.getElementById('exam-teacher-name').textContent=s.name;document.getElementById('exam-teacher-meta').textContent=[s.phone,s.email,s.subject,s.grades].filter(Boolean).join(' · ');initExamEditorForTeacher(s);renderExamArchive('teacher',s)}else renderExamArchive('manager',s);setTimeout(()=>{try{window.renderReports&&renderReports()}catch(_){}},150)}
 function examLogout(){localStorage.removeItem(examSessionKey);document.getElementById('exam-teacher-area').classList.remove('logged-in');document.getElementById('exam-login').style.display='block';document.getElementById('exam-teacher-area').style.display='none';document.getElementById('exam-manager-area').style.display='none';document.getElementById('exam-editor').style.display='block';document.getElementById('exam-teacher-area').style.display='block';document.getElementById('exam-pin').value=''}
 function renderExamArchive(role,s){const a=readJsonLocal(examArchiveKey,[]),mine=role==='teacher'?a.filter(x=>x.owner===s.contact):a;const target=document.getElementById(role==='teacher'?'teacher-exam-list':'manager-exam-list');if(role==='teacher')document.getElementById('teacher-exam-count').textContent=mine.length+' اختبار';if(!mine.length){target.innerHTML='<div class="exam-empty">لا توجد اختبارات محفوظة بعد. أنشئ اختباراً ثم اضغط «حفظ المسودة» داخل محرر الاختبارات.</div>';return}target.innerHTML=mine.map(x=>`<div class="exam-item"><div><b>${esc(x.subject||'اختبار دون عنوان')} — ${esc(x.grade||'')}</b><small>${esc(x.teacher||'')} · ${esc(x.date||'')} · ${(n=>n>=3&&n<=10?n+' أسئلة':n+' سؤال')(x.questions||0)}</small></div><span class="eyebrow">${esc(x.ownerName||'')}</span></div>`).join('')}
 window.addEventListener('storage',e=>{if(e.key===examArchiveKey){const s=readJsonLocal(examSessionKey,null);if(s)renderExamArchive(s.role==='principal'?'manager':'teacher',s)}});
@@ -3840,6 +3873,9 @@ body.px-mode{background:#F7F2FA}
 .px-wrap{max-width:760px;margin:0 auto;padding:14px 12px 40px;display:grid;gap:12px;font-family:Tajawal,Tahoma,sans-serif}
 .px-card{background:#fff;border:1.5px solid #EFE6F2;border-radius:20px;padding:16px;box-shadow:0 8px 24px #5a1c5e0d}
 .px-head{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#84298A,#5A1C5E);color:#fff;border:0}
+.px-gate-t{margin:0 0 10px;color:#5A1C5E;font-weight:700;font-size:14px}
+.px-gate-msg{margin:10px 0 0;color:#a52c35;font-weight:700;font-size:13px;min-height:1px}
+.px-gate-ok{margin:0;color:#2e7d32;font-weight:800;font-size:15px;text-align:center}
 .px-head img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:14px;padding:4px}
 .px-head b{font-size:14px;opacity:.9}.px-head h2{margin:2px 0 4px;font-size:22px}.px-head small{opacity:.9;font-weight:700;line-height:1.7}
 .px-card input{width:100%;box-sizing:border-box}
@@ -3848,6 +3884,13 @@ body.px-mode{background:#F7F2FA}
 .xl-wa{background:#F5EAF6;color:#84298A;border-radius:10px;padding:7px 12px;font-weight:800;font-size:12.5px}
 .xl-url{width:100%;box-sizing:border-box;border:1.5px solid #E3CFE6;border-radius:12px;padding:8px;font:600 12px monospace;direction:ltr;margin:8px 0}
 .xl-warn{background:#FFF8EE;color:#7A4108;border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px}
+.xl-resp{background:#5A1C5E;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-weight:800;font-size:12.5px;cursor:pointer}
+.xl-resp-box{margin-top:12px}
+.xl-resp-head{display:flex;align-items:center;justify-content:space-between;margin:6px 0}
+.xl-resp-x{border:0;background:#F3EAF4;color:#84298A;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer}
+.xl-resp-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.xl-resp-tbl th{background:#5A1C5E;color:#fff;padding:7px 6px;font-size:12.5px}
+.xl-resp-tbl td{border:1px solid #ECDCED;padding:6px;text-align:center}
 .sr-users{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}.sr-users span{background:#F5EAF6;color:#5A1C5E;border-radius:20px;padding:3px 10px;font-size:12px;font-weight:800}
 .sr-add-one{margin-top:10px;border:1.5px dashed #C9A3CC;background:#fff;color:#84298A;border-radius:12px;padding:7px 12px;font-weight:800;font-size:12.5px;cursor:pointer;width:100%}
 </style>
@@ -3880,26 +3923,52 @@ body.px-mode{background:#F7F2FA}
   const s=readJsonLocal(examSessionKey,{})||{};let dropped=0;
   const qs=d.questions.map(q=>{const x={type:q.type,prompt:q.prompt,mark:q.mark,options:q.options,answer:q.answer,passage:q.passage,subquestions:q.subquestions};['image','audio','video','explain'].forEach(k=>{if(q[k]){if(isData(q[k]))dropped++;else x[k]=q[k]}});if(q.optionImages&&q.optionImages.some(Boolean)){x.optionImages=q.optionImages.map(v=>isData(v)?(dropped++,''):v)}return x});
   const m=d.meta||{};const obj={v:1,school:'المدرسة الوطنية الأهلية',subject:m.subject||$('subject')?.value||'',grade:m.grade||$('grade')?.value||'',type:m.examType||$('exam-type')?.value||'',duration:m.duration||$('duration')?.value||'',teacher:s.name||m.teacherName||'',phone:s.phone||'',q:qs};
-  const code=await pack(obj);const base=location.protocol==='file:'?HOSTED:location.href.split('#')[0];const url=base+'#exam='+code;
+  const base=location.protocol==='file:'?HOSTED:location.href.split('#')[0];
+  let url='',scode='';
+  if(window.cloudCall){try{const res=await cloudCall('/exam',{method:'POST',body:obj});if(res&&res.code){scode=res.code;url=base+'#exam='+scode}}catch(e){}}
+  if(!url){const code=await pack(obj);url=base+'#exam='+code}
   let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch(e){}
-  showLinkBox(url,ok,dropped)};
- function showLinkBox(url,ok,dropped){let m=$('xl-modal');if(!m){m=document.createElement('div');m.id='xl-modal';m.className='qp-modal';document.body.appendChild(m);m.onclick=e=>{if(e.target===m||e.target.closest('.qp-x'))m.hidden=true}}
-  m.innerHTML=`<div class="qp-box"><button type="button" class="qp-x" aria-label="إغلاق">×</button><h3>🔗 رابط الاختبار للطالب</h3><p class="muted-note">أرسل هذا الرابط للطالب الذي لا يستطيع الدخول إلى المنصة. يفتح الاختبار مباشرة بدون تسجيل دخول، ويظهر له المجموع بعد التسليم مع زر لإرسال نتيجته إليك عبر واتساب.</p><textarea class="xl-url" rows="4" readonly>${esc(url)}</textarea><div class="sc-btns"><button type="button" id="xl-copy">${ok?'✓ تم النسخ — نسخ مرة أخرى':'نسخ الرابط'}</button><a class="xl-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('رابط الاختبار: '+url)}">إرسال عبر واتساب</a></div>${dropped?`<p class="xl-warn">تنبيه: لم تُضمَّن ${dropped} من الصور أو التسجيلات المرفوعة من الجهاز في الرابط. لإظهارها للطالب استخدم روابط (مثل يوتيوب) بدل رفع الملفات.</p>`:''}</div>`;
-  m.hidden=false;const ta=m.querySelector('.xl-url');ta.onclick=()=>ta.select();$('xl-copy').onclick=async()=>{try{await navigator.clipboard.writeText(url)}catch(e){ta.select();document.execCommand&&document.execCommand('copy')}$('xl-copy').textContent='✓ تم النسخ'}}
+  showLinkBox(url,ok,dropped,scode)};
+ function showLinkBox(url,ok,dropped,code){let m=$('xl-modal');if(!m){m=document.createElement('div');m.id='xl-modal';m.className='qp-modal';document.body.appendChild(m);m.onclick=e=>{if(e.target===m||e.target.closest('.qp-x'))m.hidden=true}}
+  m.innerHTML=`<div class="qp-box"><button type="button" class="qp-x" aria-label="إغلاق">×</button><h3>🔗 رابط الاختبار للطالب</h3><p class="muted-note">${code?'رابط قصير — أرسله للطالب. يفتح الاختبار بدون تسجيل دخول، ويُصحَّح تلقائياً، وتصل إجابة كل طالب إلى «إجابات الطلاب» هنا في المنصة.':'أرسل هذا الرابط للطالب الذي لا يستطيع الدخول إلى المنصة. يفتح الاختبار مباشرة بدون تسجيل دخول، ويظهر له المجموع بعد التسليم مع زر لإرسال نتيجته إليك عبر واتساب.'}</p><textarea class="xl-url" rows="${code?'2':'4'}" readonly>${esc(url)}</textarea><div class="sc-btns"><button type="button" id="xl-copy">${ok?'✓ تم النسخ — نسخ مرة أخرى':'نسخ الرابط'}</button><a class="xl-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('رابط الاختبار: '+url)}">إرسال عبر واتساب</a>${code?`<button type="button" id="xl-resp" class="xl-resp">📋 عرض إجابات الطلاب</button>`:''}</div>${code?`<div id="xl-resp-box" class="xl-resp-box"></div>`:''}${dropped?`<p class="xl-warn">تنبيه: لم تُضمَّن ${dropped} من الصور أو التسجيلات المرفوعة من الجهاز في الرابط. لإظهارها للطالب استخدم روابط (مثل يوتيوب) بدل رفع الملفات.</p>`:''}</div>`;
+  m.hidden=false;const ta=m.querySelector('.xl-url');ta.onclick=()=>ta.select();$('xl-copy').onclick=async()=>{try{await navigator.clipboard.writeText(url)}catch(e){ta.select();document.execCommand&&document.execCommand('copy')}$('xl-copy').textContent='✓ تم النسخ'}
+  if(code&&$('xl-resp'))$('xl-resp').onclick=()=>loadExamResponses(code);}
+ async function loadExamResponses(code){const box=$('xl-resp-box');if(!box)return;box.innerHTML='<p class="muted-note">جارٍ جلب الإجابات...</p>';
+  let d;try{d=await cloudCall('/exam/'+code+'/responses')}catch(e){box.innerHTML='<p class="xl-warn">تعذّر جلب الإجابات. تأكد من اتصال الإنترنت وتسجيل الدخول.</p>';return}
+  const rs=(d&&d.responses)||[],ex=d&&d.exam;if(!rs.length){box.innerHTML='<p class="muted-note">لم يصل أي طالب إجابته بعد. ستظهر هنا فور تسليم الطلاب.</p>';return}
+  const qn=ex&&ex.q?ex.q.length:0;
+  const rows=rs.slice().sort((a,b)=>(b.score||0)-(a.score||0)).map(r=>`<tr><td>${esc(r.name||'')}</td><td>${esc(r.seat||'')}</td><td><b>${r.score||0}</b> / ${r.autoTotal||0}</td><td>${r.manualTotal?('+'+r.manualTotal+' يدوي'):'—'}</td></tr>`).join('');
+  box.innerHTML=`<div class="xl-resp-head"><b>إجابات الطلاب (${rs.length})</b><button type="button" class="xl-resp-x" onclick="this.closest('.xl-resp-box').innerHTML=''">إخفاء</button></div><div class="table-wrap"><table class="xl-resp-tbl"><thead><tr><th>الطالب</th><th>رقم الجلوس</th><th>الدرجة الآلية</th><th>يصححه المعلم</th></tr></thead><tbody>${rows}</tbody></table></div><p class="muted-note">الدرجة الآلية تُحتسب لأسئلة الاختيار والصح والخطأ والإكمال. أسئلة المقال يصححها المعلم يدوياً.</p>`;}
  function addLinkButton(){const act=$('questions')?.parentElement?.querySelector('.actions');if(!act||$('xl-btn'))return;const b=document.createElement('button');b.id='xl-btn';b.className='btn soft';b.type='button';b.textContent='🔗 نسخ رابط الاختبار للطالب';b.onclick=copyExamLink;act.insertBefore(b,act.children[1]||null)}
  /* صفحة الاختبار العامة */
  const AUTO=['اختيار من متعدد','صح أو خطأ','إجابة قصيرة','أكمل الفراغ'];
  const clean=t=>normId(String(t||'')).replace(/\s+/g,' ').trim().toLowerCase();
- async function publicExam(){const h=location.hash;if(!h.startsWith('#exam='))return false;let x;try{x=await unpack(h.slice(6))}catch(e){document.body.insertAdjacentHTML('afterbegin','<div class="px-wrap"><div class="px-card"><h2>تعذر فتح الاختبار</h2><p>الرابط غير مكتمل. اطلب من المعلم إرسال الرابط مرة أخرى.</p></div></div>');document.body.classList.add('px-mode');return true}
+ async function publicExam(){const h=location.hash;if(!h.startsWith('#exam='))return false;const val=h.slice(6);let x;
+  const pxFail=()=>{document.body.insertAdjacentHTML('afterbegin','<div class="px-wrap"><div class="px-card"><h2>تعذر فتح الاختبار</h2><p>الرابط غير مكتمل أو انتهت صلاحيته. اطلب من المعلم إرسال الرابط مرة أخرى.</p></div></div>');document.body.classList.add('px-mode');return true};
+  if(/^[A-Za-z0-9]{3,16}$/.test(val)){try{const r=await fetch('/api/exam/'+encodeURIComponent(val));const d=await r.json();if(!r.ok||!d.exam)return pxFail();x=d.exam;x.__code=val}catch(e){return pxFail()}}
+  else{try{x=await unpack(val)}catch(e){return pxFail()}}
   document.body.classList.add('px-mode');const logo=localStorage.getItem('wataniya_school_logo')||(typeof DEFAULT_SCHOOL_LOGO!=='undefined'?DEFAULT_SCHOOL_LOGO:'');
   const total=x.q.reduce((a,q)=>a+(+q.mark||0),0);
   const w=document.createElement('div');w.className='px-wrap';w.innerHTML=`<div class="px-card px-head">${logo?`<img src="${logo}" alt="شعار المدرسة">`:''}<div><b>${esc(x.school)}</b><h2>اختبار ${esc(x.subject||'')}</h2><small>${[x.grade?'الصف '+esc(x.grade):'',esc(x.type||''),x.duration?'الزمن: '+esc(x.duration):'',x.q.length+' '+(x.q.length>10||x.q.length<3?'سؤال':'أسئلة'),total+' درجة',x.teacher?esc(x.teacher):''].filter(Boolean).join(' · ')}</small></div></div>
-  <div class="px-card"><div class="form-grid"><input id="px-name" placeholder="اسم الطالب الثلاثي"><input id="px-seat" placeholder="رقم الجلوس (اختياري)" inputmode="numeric"></div></div>
-  <div id="px-qs">${x.q.map((q,i)=>studentQHTML(q,i,'pxq'+i)).join('')}</div><div class="px-card"><button type="button" class="action-btn" id="px-submit" style="width:100%">تسليم الإجابات</button></div>`;
+  ${x.__code?`<div class="px-card" id="px-gate"><p class="px-gate-t">هذا الاختبار مخصّص لطلاب المدرسة المسجّلين فقط. أدخل رقم جلوسك للدخول إلى الاختبار:</p><div class="form-grid"><input id="px-seat" placeholder="رقم الجلوس" inputmode="numeric" autocomplete="off"></div><button type="button" class="action-btn" id="px-enter" style="width:100%">دخول الاختبار</button><p id="px-gate-msg" class="px-gate-msg"></p></div><input type="hidden" id="px-name">`:`<div class="px-card"><div class="form-grid"><input id="px-name" placeholder="اسم الطالب الثلاثي"><input id="px-seat" placeholder="رقم الجلوس (اختياري)" inputmode="numeric"></div></div>`}
+  <div id="px-body"${x.__code?' style="display:none"':''}><div id="px-qs">${x.q.map((q,i)=>studentQHTML(q,i,'pxq'+i)).join('')}</div><div class="px-card"><button type="button" class="action-btn" id="px-submit" style="width:100%">تسليم الإجابات</button></div></div>`;
   document.body.appendChild(w);
-  $('px-submit').onclick=()=>{const name=$('px-name').value.trim();if(!name){alert('اكتب اسمك أولاً.');$('px-name').focus();return}
+  if(x.__code){const enter=$('px-enter'),msg=$('px-gate-msg');
+   const doVerify=async()=>{const seat=$('px-seat').value.trim();if(!seat){msg.textContent='أدخل رقم الجلوس.';return}
+    enter.disabled=true;enter.textContent='جارٍ التحقق...';msg.textContent='';
+    try{const r=await fetch('/api/exam/'+x.__code+'/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({seat})});const d=await r.json();
+     if(!r.ok){msg.textContent=d.error||'رقم الجلوس غير صحيح.';enter.disabled=false;enter.textContent='دخول الاختبار';return}
+     $('px-name').value=d.name||'';x.__seat=seat;$('px-gate').innerHTML='<p class="px-gate-ok">أهلاً '+esc(d.name||'')+' — بالتوفيق! 🎓</p>';$('px-body').style.display='';$('px-body').scrollIntoView({behavior:'smooth',block:'start'})}
+    catch(e){msg.textContent='تعذّر التحقق. تأكد من اتصالك بالإنترنت.';enter.disabled=false;enter.textContent='دخول الاختبار'}};
+   enter.onclick=doVerify;$('px-seat').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doVerify()}});}
+  $('px-submit').onclick=async()=>{const name=$('px-name').value.trim();if(!name&&!x.__code){alert('اكتب اسمك أولاً.');$('px-name').focus();return}
    const ans=x.q.map((q,i)=>{const r=document.querySelector(`[name="pxq${i}"]:checked`);if(r)return r.value;const t=document.querySelector(`[name="pxq${i}"]:not([type=radio])`);return t?t.value.trim():''});
    if(ans.some(a=>a==='')&&!confirm('بعض الأسئلة بدون إجابة. هل تريد التسليم؟'))return;
+   if(x.__code){const btn=$('px-submit');btn.disabled=true;btn.textContent='جارٍ الإرسال...';
+    try{const r=await fetch('/api/exam/'+x.__code+'/submit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,seat:(x.__seat||($('px-seat')?$('px-seat').value.trim():'')),answers:ans})});const d=await r.json();if(!r.ok)throw new Error(d.error||'');
+     w.innerHTML=`<div class="px-card px-done"><div class="mx-score"><small>نتيجتك في اختبار ${esc(x.subject||'')}</small><b>${d.score} من ${d.autoTotal}</b><small>${d.manualTotal?`بالإضافة إلى ${d.manualTotal} درجة لأسئلة يصححها المعلم`:'تم التصحيح تلقائياً'}</small></div><p>أحسنت يا ${esc(name)}! تم إرسال إجابتك ونتيجتك إلى المعلم تلقائياً. يمكنك إغلاق الصفحة.</p></div>`;scrollTo(0,0)}
+    catch(e){btn.disabled=false;btn.textContent='تسليم الإجابات';alert('تعذّر إرسال الإجابات. تأكد من الإنترنت وحاول مرة أخرى.')}
+    return}
    let sc=0,tot=0,man=0;x.q.forEach((q,i)=>{const m=+q.mark||0;if(AUTO.includes(q.type)&&q.answer){tot+=m;if(clean(ans[i])===clean(q.answer))sc+=m}else man+=m});
    const msg=`نتيجة اختبار ${x.subject||''} — ${x.grade?'الصف '+x.grade:''}\nالطالب: ${name}${$('px-seat').value.trim()?' (رقم الجلوس '+$('px-seat').value.trim()+')':''}\nالدرجة: ${sc} من ${tot}${man?`\n+ ${man} درجة لأسئلة يصححها المعلم`:''}\n\nالإجابات:\n`+x.q.map((q,i)=>`${i+1}) ${ans[i]||'—'}`).join('\n');
    const ph=String(x.phone||'').replace(/\D/g,'').replace(/^0+/,'');const to=ph?(ph.startsWith('967')?ph:'967'+ph):'';
@@ -4601,10 +4670,17 @@ body.sx-open{padding-bottom:110px}
    if(r==='admin'){const sb=sub();if(BR_ALL.includes(sb))return '';const s=sess(),mc=(window.normalizeContact?normalizeContact(s.contact):String(s.contact||''));const u=rs('wataniya_staff_v1').find(x=>(window.normalizeContact?normalizeContact(x.contact):x.contact)===mc);return (u&&u.branch)?normBr(u.branch):''}
    return ''}catch(_){return ''}};
  const _rsOrig=window.readStore;
- if(_rsOrig&&!_rsOrig._v91){window.readStore=function(k){let v=_rsOrig.apply(this,arguments);if(k!==RK||!Array.isArray(v))return v;
-   try{const br=myBranch();if(br)v=v.filter(x=>!x.branch||normBr(x.branch)===br)}catch(_){}
-   try{if(role()==='teacher'){const lim=teacherLimits();if(lim)v=v.filter(x=>!lim[x.grade]||!x.section||lim[x.grade].includes(x.section))}}catch(_){}
+ const _wsOrig=window.writeStore;
+ const BR_KEYS=[RK,'wataniya_teachers_v1','wataniya_published_results'];
+ function _brOf(){if(window.__v91busy)return '';try{window.__v91busy=1;return myBranch()}catch(_){return ''}finally{window.__v91busy=0}}
+ window._brOf=_brOf;
+ if(_rsOrig&&!_rsOrig._v91){window.readStore=function(k){let v=_rsOrig.apply(this,arguments);if(!Array.isArray(v))return v;
+   if(BR_KEYS.indexOf(k)>=0){try{const br=_brOf();if(br)v=v.filter(x=>!x.branch||normBr(x.branch)===br)}catch(_){}}
+   try{if(k===RK&&role()==='teacher'){const lim=teacherLimits();if(lim)v=v.filter(x=>!lim[x.grade]||!x.section||lim[x.grade].includes(x.section))}}catch(_){}
    return v};window.readStore._v91=1}
+ if(_wsOrig&&!_wsOrig._v91){window.writeStore=function(k,v){
+   if(Array.isArray(v)&&BR_KEYS.indexOf(k)>=0){try{const br=_brOf();if(br){const full=_rsOrig.call(window,k)||[];const others=full.filter(x=>x.branch&&normBr(x.branch)!==br);if(others.length)v=v.concat(others)}}catch(_){}}
+   return _wsOrig.apply(this,arguments)};window.writeStore._v91=1}
  function canEditStudents(){return role()==='admin'&&['principal','student_affairs','secretary','tech_deputy'].includes(sub())}
 
  /* لوحة إعداد الشعب والمواد داخل «سجل الطلاب» */
