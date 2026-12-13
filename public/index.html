@@ -977,7 +977,7 @@ function importTeachers(event){
 
 
 
-const examPinKey='wataniya_exam_pin_hashes_v1', examArchiveKey='wataniya_exam_archive_v1', examSessionKey='wataniya_exam_session_v1';
+const examPinKey='wataniya_exam_pin_hashes_v1', examArchiveKey='wataniya_exam_archive_v1', examSessionKey='wataniya_exam_session_v1', adminPinKey='wataniya_admin_pin_hashes_v1';
 function readJsonLocal(k,def){try{return JSON.parse(localStorage.getItem(k)||JSON.stringify(def))}catch(e){return def}}
 function normalizeContact(s){return String(s||'').trim().toLowerCase()}
 function examContactTeacher(contact){return teacherRows().find(t=>normalizeContact(t.phone)===normalizeContact(contact)||normalizeContact(t.email)===normalizeContact(contact))}
@@ -1795,10 +1795,21 @@ body.login-open .lg-modal{display:grid}
  window.backToLanding=function(){if(!confirm('هل تريد تسجيل الخروج والعودة للصفحة الرئيسية للمدرسة؟'))return;['wataniya_student_session_v1','wataniya_parent_session_v1','wataniya_exam_session_v1'].forEach(k=>localStorage.removeItem(k));try{examLogout()}catch(e){}fillLanding();document.body.classList.add('on-landing');window.scrollTo(0,0)};
  window.loginAs=async function(kind){
   const v=id=>(document.getElementById(id)?.value||'').trim();
-  if(kind==='student'){const name=v('lg-st-name'),id=v('lg-st-id');if(!name||!id){msg('أدخل اسم الطالب ورقم الجلوس.');return}const sb=document.getElementById('student-branch');if(sb)sb.value=v('lg-st-branch');localStorage.setItem(studentSessionKey,JSON.stringify({name,id,grade:v('lg-st-grade'),branch:v('lg-st-branch'),key:normId(id)+'|'+normId(name)}));enterPlatform('students');return}
-  if(kind==='parent'){const id=v('lg-p-id'),ph=v('lg-p-phone');if(!id||!ph){msg('أدخل رقم الجلوس ورقم الهاتف.');return}localStorage.setItem('wataniya_parent_session_v1',JSON.stringify({id,phone:ph}));enterPlatform('parents');['parent-follow-id','parent-res-id'].forEach(x=>{const e=document.getElementById(x);if(e)e.value=id});['parent-follow-phone','parent-res-phone'].forEach(x=>{const e=document.getElementById(x);if(e)e.value=ph});showSub('parent-follow');parentFollow();return}
+  if(kind==='student'){const name=v('lg-st-name'),id=v('lg-st-id');if(!name||!id){msg('أدخل اسم الطالب ورقم الجلوس.');return}
+   const roster=readStore('wataniya_students_v1');if(roster.length&&!roster.some(x=>normId(x.id)===normId(id))){msg('رقم الجلوس غير مسجّل لدى المدرسة. تأكد من الرقم أو تواصل مع المدرسة.');return}
+   const sb=document.getElementById('student-branch');if(sb)sb.value=v('lg-st-branch');localStorage.setItem(studentSessionKey,JSON.stringify({name,id,grade:v('lg-st-grade'),branch:v('lg-st-branch'),key:normId(id)+'|'+normId(name)}));enterPlatform('students');return}
+  if(kind==='parent'){const id=v('lg-p-id'),ph=v('lg-p-phone');if(!id||!ph){msg('أدخل رقم الجلوس ورقم الهاتف.');return}
+   const rost=readStore('wataniya_students_v1'),recs=readStore(recordsKey),okP=rost.some(x=>normId(x.id)===normId(id)&&x.phone&&normPhone(x.phone)===normPhone(ph))||recs.some(x=>normId(x.studentId)===normId(id)&&x.parentPhone&&normPhone(x.parentPhone)===normPhone(ph));
+   if((rost.length||recs.length)&&!okP){msg('رقم الجلوس أو رقم ولي الأمر غير مسجّل لدى المدرسة.');return}
+   localStorage.setItem('wataniya_parent_session_v1',JSON.stringify({id,phone:ph}));enterPlatform('parents');['parent-follow-id','parent-res-id'].forEach(x=>{const e=document.getElementById(x);if(e)e.value=id});['parent-follow-phone','parent-res-phone'].forEach(x=>{const e=document.getElementById(x);if(e)e.value=ph});showSub('parent-follow');parentFollow();return}
   if(kind==='teacher'||kind==='teacher-setpin'){const c=v('lg-t-contact'),p=document.getElementById('lg-t-pin').value;if(!c||!p){msg('أدخل رقم الهاتف أو البريد والرقم السري.');return}document.getElementById('exam-contact').value=c;document.getElementById('exam-pin').value=p;if(kind==='teacher-setpin'){await setupTeacherPin();const t=document.getElementById('exam-login-message').textContent;msg(t,/تم تعيين/.test(t));return}await teacherExamLogin();const s=readJsonLocal(examSessionKey,null);if(s&&s.role==='teacher'){document.getElementById('lg-t-pin').value='';enterPlatform('exams')}else msg(document.getElementById('exam-login-message').textContent||'تعذر الدخول.');return}
-  if(kind==='admin'){const c=v('lg-a-contact'),p=document.getElementById('lg-a-pass').value,r=v('lg-a-role');if(!c||!p){msg('أدخل البريد أو الهاتف وكلمة المرور.');return}document.getElementById('lg-a-pass').value='';localStorage.setItem(examSessionKey,JSON.stringify({role:r,name:(window.staffNameFor?staffNameFor(c,r):(r==='principal'?'مدير المدرسة':'الإدارة المالية')),contact:c}));enterPlatform('support');try{renderTeachers();renderResultApprovals();renderSettingsTeacherList()}catch(e){}}
+  if(kind==='admin'){const c=v('lg-a-contact'),p=document.getElementById('lg-a-pass').value,r=v('lg-a-role');if(!c||!p){msg('أدخل البريد أو الهاتف وكلمة المرور.');return}
+   const staff=readStore('wataniya_staff_v1'),u=staff.find(x=>normalizeContact(x.contact)===normalizeContact(c)&&(window.userHasRole?userHasRole(x,r):x.role===r));
+   if(!u){msg('هذا الحساب غير مسجّل في المنصة بهذه الصفة. تواصل مع إدارة المدرسة لتسجيل رقمك.');return}
+   const akey=normalizeContact(c),ap=readJsonLocal(adminPinKey,{});
+   if(!ap[akey]){if((p||'').length<4){msg('اختر كلمة مرور لا تقل عن 4 خانات — ستُحفظ لحسابك وتُطلب في كل دخول.');return}ap[akey]=await sha256(p+'|'+akey);localStorage.setItem(adminPinKey,JSON.stringify(ap))}
+   else if(await sha256(p+'|'+akey)!==ap[akey]){msg('كلمة المرور غير صحيحة.');return}
+   document.getElementById('lg-a-pass').value='';localStorage.setItem(examSessionKey,JSON.stringify({role:r,name:u.name||(window.staffNameFor?staffNameFor(c,r):'الإدارة'),contact:c}));enterPlatform('support');try{renderTeachers();renderResultApprovals();renderSettingsTeacherList()}catch(e){}}
  };
  window.fillLandingPublic=function(){return fillLanding()};
  function fillLanding(){
@@ -3564,7 +3575,6 @@ table.gs{width:100%;border-collapse:collapse;min-width:0!important;font-size:14p
 })();
 </script>
 <style id="quick-entry-styles">
-.lg-dialog .lg-form{display:none!important}
 .lg-sub2{margin:14px 0 6px;font-weight:800;color:#5A1C5E;font-size:14px;text-align:center}
 .lg-admins{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:6px}
 .lg-admins button{border:1.5px solid #E3CFE6;background:#fff;border-radius:14px;padding:12px 10px;font:800 14px Tajawal,Tahoma,sans-serif;color:#5A1C5E;cursor:pointer}
@@ -3583,13 +3593,8 @@ table.gs{width:100%;border-collapse:collapse;min-width:0!important;font-size:14p
   if(role==='teacher'){const T=store('wataniya_teachers_v1');const t=T.find(x=>String(x.phone)==='777000111')||T[0]||{name:'أ. علي سالم',phone:'777000111',email:'ali@school.ye',subject:'الرياضيات',grades:'الخامس، السادس'};localStorage.setItem(examSessionKey,JSON.stringify({role:'teacher',contact:normalizeContact(t.phone||t.email),name:t.name,phone:t.phone,email:t.email,subject:t.subject,grades:t.grades}));go('exams');try{showExamArea('teacher',JSON.parse(localStorage.getItem(examSessionKey)))}catch(e){}return}
   if(role==='admin'){const S=store('wataniya_staff_v1');const u=S.find(x=>(window.userHasRole?userHasRole(x,sub):x.role===sub));localStorage.setItem(examSessionKey,JSON.stringify({role:sub,name:u?u.name:(ADM.find(a=>a[0]===sub)||[,'الإدارة'])[1],contact:u?u.contact:sub+'@school.ye'}));go('support');try{renderTeachers();renderResultApprovals();renderSettingsTeacherList()}catch(e){}}}
  window.quickEnter=enter;
- document.addEventListener('click',e=>{const b=e.target.closest('.lg-roles button[data-role]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();const r=b.dataset.role;
-  document.querySelectorAll('.lg-roles button').forEach(x=>x.classList.toggle('sel',x===b));
-  const dlg=b.closest('.lg-dialog');let box=dlg.querySelector('.lg-admin-pick');
-  if(r!=='admin'){box&&box.remove();enter(r);return}
-  if(!box){box=document.createElement('div');box.className='lg-admin-pick';box.innerHTML='<p class="lg-sub2">اختر الصفة</p><div class="lg-admins">'+ADM.map(([k,n])=>`<button type="button" data-adm="${k}">${n}</button>`).join('')+'</div>';dlg.querySelector('.lg-roles').after(box)}},true);
- document.addEventListener('click',e=>{const b=e.target.closest('[data-adm]');if(!b)return;enter('admin',b.dataset.adm)});
- const _ol=window.openLogin;if(_ol)window.openLogin=function(){const r=_ol.apply(this,arguments);try{document.querySelector('.lg-admin-pick')?.remove();document.querySelectorAll('.lg-roles button').forEach(x=>x.classList.remove('sel'));const p=document.querySelector('.lg-sub');if(p)p.textContent='اختر نوع المستخدم للدخول مباشرة'}catch(e){}return r};
+ /* تم تعطيل الدخول السريع التجريبي — الدخول الآن عبر النماذج ببيانات مسجّلة فقط */
+ const _ol=window.openLogin;if(_ol)window.openLogin=function(){const r=_ol.apply(this,arguments);try{document.querySelector('.lg-admin-pick')?.remove();document.querySelectorAll('.lg-roles button').forEach(x=>x.classList.remove('sel'));const p=document.querySelector('.lg-sub');if(p)p.textContent='اختر نوع الحساب ثم أدخل بياناتك المسجّلة'}catch(e){}return r};
 })();
 </script>
 <style id="v73-styles">
