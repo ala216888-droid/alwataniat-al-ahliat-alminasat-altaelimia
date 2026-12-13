@@ -23,13 +23,13 @@ window.alert=function(m){toast(String(m==null?'':m))};window.confirm=function(){
 <meta property="og:site_name" content="المدرسة الوطنية الأهلية"/>
 <meta property="og:title" content="المدرسة الوطنية الأهلية | المنصة التعليمية"/>
 <meta property="og:description" content="نصنع جيلاً ... نبني وطناً — منصة المدرسة للطلاب والمعلمين وأولياء الأمور والإدارة."/>
-<meta property="og:image" content="https://wataniya-school.ala216888.workers.dev/og.jpg"/>
+<meta property="og:image" content="https://watan.pro/og.jpg"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
-<meta property="og:url" content="https://wataniya-school.ala216888.workers.dev/"/>
+<meta property="og:url" content="https://watan.pro/"/>
 <meta property="og:locale" content="ar_AR"/>
 <meta name="twitter:card" content="summary_large_image"/>
-<meta name="twitter:image" content="https://wataniya-school.ala216888.workers.dev/og.jpg"/>
+<meta name="twitter:image" content="https://watan.pro/og.jpg"/>
 
 <style>
 :root{
@@ -3892,7 +3892,7 @@ body.px-mode{background:#F7F2FA}
 <script id="v76-script">
 (function(){
  const $=id=>document.getElementById(id);
- const HOSTED='https://wataniya-school.ala216888.workers.dev/';
+ const HOSTED='https://watan.pro/';
  const isTouch=()=>matchMedia('(hover:none) and (pointer:coarse)').matches;
 
  /* ========== 1) الرموز: على الجوال نقرتان للإدراج، والتمرير لا يُدرج شيئاً ========== */
@@ -3918,7 +3918,7 @@ body.px-mode{background:#F7F2FA}
   const s=readJsonLocal(examSessionKey,{})||{};let dropped=0;
   const qs=d.questions.map(q=>{const x={type:q.type,prompt:q.prompt,mark:q.mark,options:q.options,answer:q.answer,passage:q.passage,subquestions:q.subquestions};['image','audio','video','explain'].forEach(k=>{if(q[k]){if(isData(q[k]))dropped++;else x[k]=q[k]}});if(q.optionImages&&q.optionImages.some(Boolean)){x.optionImages=q.optionImages.map(v=>isData(v)?(dropped++,''):v)}return x});
   const m=d.meta||{};const obj={v:1,school:'المدرسة الوطنية الأهلية',subject:m.subject||$('subject')?.value||'',grade:m.grade||$('grade')?.value||'',type:m.examType||$('exam-type')?.value||'',duration:m.duration||$('duration')?.value||'',teacher:s.name||m.teacherName||'',phone:s.phone||'',q:qs};
-  const base=location.protocol==='file:'?HOSTED:location.href.split('#')[0];
+  const base=HOSTED;/* دائماً watan.pro لرابط قصير نظيف */
   let url='',scode='';
   if(window.cloudCall){try{const res=await cloudCall('/exam',{method:'POST',body:obj});if(res&&res.code){scode=res.code;url=base+'#exam='+scode}}catch(e){}}
   if(!url){const code=await pack(obj);url=base+'#exam='+code}
