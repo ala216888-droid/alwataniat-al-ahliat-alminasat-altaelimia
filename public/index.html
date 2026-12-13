@@ -1017,7 +1017,7 @@ const types=['اختيار من متعدد','صح أو خطأ','أكمل الف�
 const typeBox=document.getElementById('types');types.forEach(t=>{let b=document.createElement('button');b.className='type';b.textContent=t;b.type='button';b.addEventListener('click',()=>addQuestion(t));typeBox.appendChild(b)});
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function answerMarkup(data,type){if(type==='اختيار من متعدد')return `<div class="teacher-answer"><label>الإجابة الصحيحة — للمعلم فقط</label><input class="answer" placeholder="اكتب نص الخيار الصحيح" value="${esc(data.answer||'')}"></div>`;if(type==='صح أو خطأ')return `<div class="teacher-answer"><label>الإجابة الصحيحة — للمعلم فقط</label><select class="answer"><option value="">حدد الإجابة</option><option ${data.answer==='صح'?'selected':''}>صح</option><option ${data.answer==='خطأ'?'selected':''}>خطأ</option></select></div>`;return `<div class="teacher-answer"><label>مفتاح الإجابة / ملاحظات المعلم — لا يظهر للطلاب</label><textarea class="answer" placeholder="اكتب الإجابة النموذجية أو ملاحظات التصحيح">${esc(data.answer||'')}</textarea></div>`;}
-function optionRows(options){let arr=(options&&options.length?options:['','','','']);return `<label>الخيارات</label><div class="options">${arr.map((v,i)=>`<div class="option-row"><input class="option-value" placeholder="الخيار ${i+1}" value="${esc(v)}"><button type="button" class="btn danger small-btn" onclick="this.parentElement.remove();recalc()" aria-label="حذف الخيار">×</button></div>`).join('')}</div><button type="button" class="btn soft small-btn no-print" onclick="addOption(this)">＋ إضافة خيار</button>`;}
+function optionRows(options){let arr=(options&&options.length?options:['','','']);return `<label>الخيارات</label><div class="options">${arr.map((v,i)=>`<div class="option-row"><input class="option-value" placeholder="الخيار ${i+1}" value="${esc(v)}"><button type="button" class="btn danger small-btn" onclick="this.parentElement.remove();recalc()" aria-label="حذف الخيار">×</button></div>`).join('')}</div><button type="button" class="btn soft small-btn no-print" onclick="addOption(this)">＋ إضافة خيار</button>`;}
 function addOption(btn){let box=btn.previousElementSibling;let n=box.querySelectorAll('.option-row').length+1;let row=document.createElement('div');row.className='option-row';row.innerHTML=`<input class="option-value" placeholder="الخيار ${n}"><button type="button" class="btn danger small-btn" onclick="this.parentElement.remove();recalc()" aria-label="حذف الخيار">×</button>`;box.appendChild(row);}
 function addQuestion(type,data={}){document.querySelector('.empty')?.remove();let el=document.createElement('article');el.className='question';el.dataset.type=type;let extra='';
 if(type==='اختيار من متعدد')extra=optionRows(data.options);
@@ -3153,7 +3153,9 @@ body.role-teacher #sup-results>.form-grid,body.role-teacher #sup-results>.action
 .qm-x{position:absolute;top:-8px;left:-8px;width:26px;height:26px;border-radius:50%;border:0;background:#B3141C;color:#fff;cursor:pointer;font-weight:800}
 .q-video-in{display:flex;gap:6px;flex-wrap:wrap;width:100%}.q-video-in input[type=url]{flex:1;min-width:180px}
 .question .q-image-slot{display:none!important}
-.option-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.option-row{display:flex;align-items:center;gap:8px;margin:7px 0;background:#FBF7FC;border:1px solid #EFE6F2;border-radius:12px;padding:7px 10px}
+.option-row .option-value{flex:1 1 auto;min-width:0;border:1px solid #E3CFE6;border-radius:9px;padding:9px 11px;font:inherit;font-size:14px}
+.option-row>button.danger{flex:0 0 auto}
 .option-row .opt-ok{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#84298A;cursor:pointer;white-space:nowrap}
 .option-row .opt-ok input{accent-color:#84298A;width:17px;height:17px}
 .option-row .opt-img{position:relative;width:34px;height:34px;border:1.5px solid #E3CFE6;border-radius:10px;display:grid;place-items:center;background:#fff;cursor:pointer;flex:0 0 34px}
@@ -3218,15 +3220,8 @@ body.role-teacher #sup-results>.form-grid,body.role-teacher #sup-results>.action
    mr.start();rec={mr,btn};btn.classList.add('on');btn.innerHTML='⏹ إيقاف التسجيل';setTimeout(()=>{if(rec&&rec.mr===mr)mr.stop()},120000)}
   catch(e){alert('تعذر الوصول إلى الميكروفون. يمكنك رفع ملف صوتي بدلاً من ذلك.')}}
  function paintExplain(q){const b=q.querySelector('.q-explain-media');if(!b)return;const v=q.querySelector('.explainData').value;b.innerHTML=v?`<div class="qm-item"><button type="button" class="qm-x" data-qmdel="explain">×</button><small>شرح صوتي يظهر للطالب بعد التسليم</small>${mediaHTML('audio',v)}</div>`:''}
- function enhanceOption(row,img){if(row.querySelector('.opt-img'))return;const q=row.closest('.question');const uid=q.dataset.uid;
+ function enhanceOption(row,img){if(row.querySelector('.opt-ok'))return;const q=row.closest('.question');const uid=q.dataset.uid;
   const ok=document.createElement('label');ok.className='opt-ok';ok.innerHTML=`<input type="radio" name="ok-${uid}"> صحيح`;row.prepend(ok);
-  const h=document.createElement('input');h.type='hidden';h.className='optImgData';h.value=img||'';
-  const pick=document.createElement('label');pick.className='opt-img';pick.title='إضافة صورة للخيار';pick.innerHTML='🖼<input type="file" accept="image/*">';
-  const th=document.createElement('img');th.className='opt-thumb';th.alt='صورة الخيار';th.title='اضغط لحذف الصورة';
-  const del=row.querySelector('button.danger');row.insertBefore(h,del);row.insertBefore(pick,del);row.insertBefore(th,del);
-  const paint=()=>{th.style.display=h.value?'':'none';th.src=h.value||''};paint();
-  pick.querySelector('input').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>1.5*1024*1024){alert('حجم الصورة كبير، اختر صورة أصغر من 1.5 ميجابايت.');return}h.value=await readAsData(f);paint()};
-  th.onclick=()=>{if(confirm('حذف صورة الخيار؟')){h.value='';paint()}};
   const val=row.querySelector('.option-value'),ans=q.querySelector('.answer');const r=ok.querySelector('input');
   if(ans&&val.value&&ans.value===val.value)r.checked=true;
   r.onchange=()=>{if(ans){ans.value=val.value;ans.dispatchEvent(new Event('input',{bubbles:true}))}};
