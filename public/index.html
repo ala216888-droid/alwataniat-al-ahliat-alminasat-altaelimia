@@ -4518,8 +4518,10 @@ body.role-admin.res-entry #tres{display:grid!important}
   const keys=Object.keys(groups).sort((k1,k2)=>{const [g1,p1]=k1.split('|'),[g2,p2]=k2.split('|');return (typeof allGrades!=='undefined'?allGrades:[]).indexOf(g1)-(typeof allGrades!=='undefined'?allGrades:[]).indexOf(g2)||ORDER.indexOf(p1)-ORDER.indexOf(p2)});
   const need=g=>{try{return resultSubjects(g).length}catch(_){return 0}};
   const princ=(function(){try{return isAdm()&&sub()==='principal'}catch(_){return false}})();
-  const dlb=(s,i)=>((ap&&(s==='pending'||s==='rejected'))||princ)?`<button type="button" class="apdel" onclick="deleteResult(${i})">حذف</button>`:'';
-  const act=(x,i)=>{const s=st(x);const d=dlb(s,i);if(s==='pending')return (ap?`<button type="button" class="ok" onclick="approveStudentResult(${i},true)">اعتماد</button><button type="button" class="no" onclick="approveStudentResult(${i},false)">رفض</button>`:'<span class="ap-st wait">بانتظار اعتماد شؤون الطلاب</span>')+d;
+  const entryStaff=(function(){try{return isAdm()&&(sub()==='student_affairs'||sub()==='secretary')}catch(_){return false}})();
+  const oversight=(function(){try{return isAdm()&&(sub()==='principal'||sub()==='financial')}catch(_){return false}})();
+  const dlb=(s,i)=>entryStaff?`<button type="button" class="apdel" onclick="deleteResult(${i})">حذف</button>`:'';
+  const act=(x,i)=>{const s=st(x);const d=dlb(s,i);if(s==='pending')return (ap?`<button type="button" class="ok" onclick="approveStudentResult(${i},true)">اعتماد</button>${oversight?`<button type="button" class="no" onclick="approveStudentResult(${i},false)">رفض</button>`:''}`:'<span class="ap-st wait">بانتظار اعتماد شؤون الطلاب</span>')+d;
    if(s==='ready')return `<span class="ap-st ready">🔒 معتمدة — بانتظار الإظهار</span>${pb?`<button type="button" class="pub" data-rpub="${i}">إظهار</button>`:''}${pr?`<button type="button" class="unl" data-runl="${i}">فتح للتعديل</button>`:''}`+d;
    if(s==='pub')return `<span class="ap-st pub">✓ ظاهرة للطالب وولي الأمر</span>${pr?`<button type="button" class="unl" data-runl="${i}">فتح للتعديل</button>`:''}`+d;
    return '<span class="ap-st rejected">مرفوضة</span>'+d};
