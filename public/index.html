@@ -718,7 +718,7 @@ footer .dk-credit{display:flex;width:max-content;max-width:100%}
 <div class="panel support-panel active" id="sup-stages"><h3>المراحل والفصول</h3><p>نظرة على جميع صفوف المدرسة وعدد الطلاب والمعلمين في كل صف. اضغط على أي صف لعرض طلابه وإدارتهم.</p><div id="stg-overview"></div></div>
 <div class="panel support-panel" id="sup-teachers"><h3>إدارة دليل المعلمين</h3><p>إضافة وتعديل بيانات المعلمين وتوزيعهم على الفروع والصفوف من هذا القسم.</p><div id="settings-teacher-tools"></div><div id="settings-teacher-editor"></div><div id="settings-teacher-profile"></div><div id="settings-teacher-list" class="content-browser"></div></div>
 <div class="panel support-panel" id="sup-curricula"><h3>إضافة كتاب إلى المنهج</h3><div class="form-grid"><select id="sup-c-stage" onchange="populateSupportGrades('sup-c-stage','sup-c-grade')"><option value="prep">المرحلة التمهيدية</option><option value="basic">المرحلة الأساسية</option><option value="high">المرحلة الثانوية</option></select><select id="sup-c-grade"></select><input id="sup-c-subject" placeholder="اسم المادة"/><input id="sup-c-title" placeholder="اسم الكتاب"/><input id="sup-c-file" type="file" accept="application/pdf"/></div><button class="action-btn" onclick="saveCurriculumBook()">حفظ الكتاب</button><p class="muted-note">يمكن إضافة من 1 إلى 20 كتاباً لكل فصل دراسي.</p></div>
-<div class="panel support-panel" id="sup-videos"><h3>إضافة فيديو تعليمي</h3><div class="form-grid"><select id="sup-v-stage" onchange="populateSupportGrades('sup-v-stage','sup-v-grade')"><option value="prep">المرحلة التمهيدية</option><option value="basic">المرحلة الأساسية</option><option value="high">المرحلة الثانوية</option></select><select id="sup-v-grade"></select><input id="sup-v-subject" placeholder="المادة"/><input id="sup-v-title" placeholder="اسم الفيديو"/><input id="sup-v-url" placeholder="رابط الفيديو"/></div><button class="action-btn" onclick="saveVideo()">إضافة الفيديو</button></div>
+<div class="panel support-panel" id="sup-videos"><h3>إضافة درس</h3><p class="muted-note">أضيفي الدرس بأي طريقة مناسبة: رابط فيديو، أو ملف PDF، أو صور، أو تسجيل صوتي بصوتك. يكفي طريقة واحدة على الأقل.</p><div class="form-grid"><select id="sup-v-stage" onchange="populateSupportGrades('sup-v-stage','sup-v-grade')"><option value="prep">المرحلة التمهيدية</option><option value="basic">المرحلة الأساسية</option><option value="high">المرحلة الثانوية</option></select><select id="sup-v-grade"></select><input id="sup-v-subject" placeholder="المادة"/><input id="sup-v-title" placeholder="عنوان الدرس"/></div><div class="lesson-attach"><input id="sup-v-url" placeholder="🔗 رابط فيديو (يوتيوب أو غيره) — اختياري"/><label class="les-file">📄 إضافة ملف PDF للدرس<input type="file" id="sup-v-pdf" accept="application/pdf"></label><span id="sup-v-pdf-n" class="muted-note"></span><label class="les-file">🖼️ إضافة صور للدرس (تقدرين تختارين أكثر من صورة)<input type="file" id="sup-v-images" accept="image/*" multiple></label><span id="sup-v-img-n" class="muted-note"></span><div class="les-audio"><div class="les-audio-row"><span>🎙️ شرح بصوتك:</span><button type="button" class="action-btn secondary-action" id="sup-v-rec">● بدء التسجيل</button><span id="sup-v-rec-status" class="muted-note"></span></div><label class="les-file">أو ارفعي ملف صوتي جاهز<input type="file" id="sup-v-audio" accept="audio/*"></label><div id="sup-v-audio-prev" class="les-aud-prev"></div></div></div><button class="action-btn" onclick="saveLesson()">إضافة الدرس</button></div>
 <div class="panel support-panel" id="sup-schedule"><h3>إضافة حصة إلى الجدول الأسبوعي</h3><div class="form-grid"><select id="sup-s-stage" onchange="populateSupportGrades('sup-s-stage','sup-s-grade');if(window.renderScheduleManageList)renderScheduleManageList()"><option value="prep">المرحلة التمهيدية</option><option value="basic">المرحلة الأساسية</option><option value="high">المرحلة الثانوية</option></select><select id="sup-s-grade" onchange="if(window.renderScheduleManageList)renderScheduleManageList()"></select><select id="sup-s-day"><option>السبت</option><option>الأحد</option><option>الاثنين</option><option>الثلاثاء</option><option>الأربعاء</option><option>الخميس</option></select><input id="sup-s-period" placeholder="رقم الحصة (مثل 1)"/><input id="sup-s-time" placeholder="وقت الحصة (اختياري) مثل 7:30"/><input id="sup-s-subject" placeholder="المادة"/><input id="sup-s-teacher" placeholder="اسم المعلم (اختياري)"/></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="action-btn" onclick="saveScheduleEntry()">حفظ الحصة</button><button class="action-btn secondary-action" onclick="clearGradeSchedule()">مسح كل حصص هذا الصف</button></div><div id="sup-s-list" class="sup-s-list"></div></div>
 <div class="panel support-panel" id="sup-exams"><h3>إعدادات الاختبارات</h3><p>إنشاء الاختبارات وإدارتها يتم من بند «الاختبارات» وفق صلاحيات المعلمين، مع متابعة مدير المدرسة.</p><button class="action-btn" onclick="show('exams')">فتح قسم الاختبارات</button></div>
 <div class="panel support-panel" id="sup-results"><h3>إضافة نتيجة طالب وإرسالها للاعتماد</h3><div class="sign-box"><div class="sign-txt"><b>توقيع / ختم مدير المدرسة</b><small>صورة بخلفية شفافة (PNG) تظهر فوق اسم المدير في الشهادة. تُحفظ لكل الأجهزة.</small></div><label class="sign-tile" id="principal-sign-preview"><span>✍</span><b>إضافة التوقيع</b><input id="principal-sign-input" type="file" accept="image/*"></label><button type="button" id="sign-clear" class="action-btn secondary-action">إزالة التوقيع</button></div><p>يضيف المعلم بيانات المرحلة والصف والطالب والنتيجة. تبقى النتيجة قيد المراجعة ولا تظهر للطالب أو ولي الأمر إلا بعد موافقة مدير المدرسة أو الإدارة المالية.</p><div class="form-grid"><select id="sup-res-stage" onchange="populateSupportGrades('sup-res-stage','sup-res-grade')"><option value="prep">المرحلة التمهيدية</option><option value="basic">المرحلة الأساسية</option><option value="high">المرحلة الثانوية</option></select><select id="sup-res-grade"></select><select id="sup-res-branch"><option>المركز الرئيسي</option><option>فرع الملحق</option><option>فرع حول البن</option></select><input id="sup-res-name" placeholder="اسم الطالب"/><input id="sup-res-id" placeholder="رقم الجلوس أو معرف الطالب"/><input id="sup-res-data" placeholder="النتيجة / المجموع"/><input id="sup-res-phone" placeholder="رقم هاتف ولي الأمر (للربط والخصوصية)" inputmode="tel"/></div><button class="action-btn" onclick="publishStudentResult()">إرسال النتيجة للموافقة</button><div class="approval-queue" id="results-approval-queue"></div></div>
@@ -3479,7 +3479,7 @@ table.gs{width:100%;border-collapse:collapse;min-width:0!important;font-size:14p
   <div class="panel"><h3>الرسائل المرسلة</h3>${mine.length?`<div class="ib-list">${mine.map(m=>`<article class="ib-item k-${m.kind||'msg'}"><div class="ib-top"><span class="ib-k">${m.to==='parents'?'أولياء الأمور':m.to==='students'?'الطلاب':m.to==='all'?'الجميع':'المعلمون'}${m.grade?' · الصف '+esc(m.grade):' · الجميع'}${m.sid?' · '+esc(_rs('wataniya_students_v1').find(x=>normId(x.id)===normId(m.sid))?.name||m.sid):''}</span><small>${fmtT(m.at)}</small></div><h4>${esc(m.title)}</h4><p>${esc(m.body)}</p></article>`).join('')}</div>`:'<p class="muted-note">لم ترسل أي رسالة بعد.</p>'}</div>`;
   const fillOne=()=>{const to=$('ms-to').value,g=$('ms-grade').value;const sel=$('ms-one');$('ms-one-l').style.display=to==='all'?'none':'';if(to==='all'){sel.innerHTML='<option value=""></option>';return}$('ms-one-l').firstChild.textContent=to==='teachers'?'معلم محدد (اختياري)':'طالب محدد (اختياري)';
    if(to==='teachers')sel.innerHTML='<option value="">جميع المعلمين</option>'+T.filter(t=>!g||split(t.grades).includes(g)).map(t=>`<option value="${esc(t.phone||t.email)}">${esc(t.name)}</option>`).join('');
-   else sel.innerHTML='<option value="">'+(to==='parents'?'جميع أولياء الأمور':'جميع الطلاب')+'</option>'+roster().filter(x=>!g||x.grade===g).sort((x,y)=>g?bySeat(x,y):(String(x.grade).localeCompare(String(y.grade),'ar')||bySeat(x,y))).map(x=>`<option value="${esc(x.id)}">${esc(x.name)} — ${esc(x.id)}${g?'':' — '+esc(x.grade)}</option>`).join('')};
+   else sel.innerHTML='<option value="">'+(to==='parents'?'جميع أولياء الأمور':'جميع الطلاب')+'</option>'+(g?roster().filter(x=>x.grade===g).sort(bySeat).map(x=>`<option value="${esc(x.id)}">${esc(x.name)} — ${esc(x.id)}</option>`).join(''):'')};
   $('ms-to').onchange=fillOne;$('ms-grade').onchange=fillOne;fillOne();
   $('ms-send').onclick=()=>{const to=$('ms-to').value,g=$('ms-grade').value,one=$('ms-one').value,ti=$('ms-title').value.trim(),bd=$('ms-body-t').value.trim();if(!ti||!bd){alert('اكتب عنوان الرسالة ونصها.');return}if(sc&&!sc.length){alert('لم تُحدد لك صفوف إشراف بعد.');return}
    if(sendMsg({to,grade:g,sid:(to==='teachers'||to==='all')?'':one,teacher:to==='teachers'?one:'',title:ti,body:bd,kind:'msg'})){alert('تم إرسال الرسالة.');renderMessages()}}}
@@ -4421,7 +4421,7 @@ body.role-admin.res-entry #tres{display:grid!important}
   if(!R.secretary)R.secretary={n:'السكرتارية',d:'رصد درجات الطلاب واعتمادها مع شؤون الطلاب، وسجل الطلاب.',pages:['home','about','attendance','att-review','student-profiles','students-admin','certificates','weekly','messages','notifications','calendar','support'],tabs:['sup-results','sup-records'],list:['تسجيل حضور الطلاب مثل المعلمين','رصد درجات الطلاب','مراجعة الدرجات واعتمادها مثل شؤون الطلاب (تُقفل بعد الاعتماد)','مراجعة الحضور واعتماده','سجل الطلاب وملفاتهم']};
   const sa=R.student_affairs;if(sa){['certificates','support'].forEach(p=>{if(!sa.pages.includes(p))sa.pages.push(p)});if(!sa.tabs.includes('sup-results'))sa.tabs.push('sup-results');if(!sa.list.some(x=>/الدرجات/.test(x)&&/اعتماد/.test(x)))sa.list.unshift('رصد الدرجات واعتمادها (تُقفل بعد الاعتماد)')}
   if(sa)sa.list=sa.list.map(x=>x.replace('واعتمادها ونشرها','واعتمادها'));
-  const fi=R.financial;if(fi){if(!fi.tabs.includes('sup-results'))fi.tabs.push('sup-results');['certificates','support','messages'].forEach(p=>{if(!fi.pages.includes(p))fi.pages.push(p)});if(!fi.list.some(x=>/إظهار النتائج/.test(x)))fi.list.unshift('إظهار النتائج للطلاب وأولياء الأمور بعد اعتماد شؤون الطلاب');fi.d='الرسوم وحجب الخدمات وإظهار النتائج.'}
+  const fi=R.financial;if(fi){if(!fi.tabs.includes('sup-results'))fi.tabs.push('sup-results');['certificates','support'].forEach(p=>{if(!fi.pages.includes(p))fi.pages.push(p)});if(!fi.list.some(x=>/إظهار النتائج/.test(x)))fi.list.unshift('إظهار النتائج للطلاب وأولياء الأمور بعد اعتماد شؤون الطلاب');fi.d='الرسوم وحجب الخدمات وإظهار النتائج.'}
  }
  // الاعتماد: يقفل الدرجات ولا يُظهرها
  const _ap=window.approveStudentResult;let approving=false,pubBefore=null;
@@ -5013,6 +5013,100 @@ body.sx-open{padding-bottom:110px}
 .inst-toast{position:fixed;bottom:50%;left:50%;transform:translateX(-50%);background:#1f7a3d;color:#fff;padding:13px 18px;border-radius:14px;font:800 13.5px Tajawal,Tahoma,sans-serif;z-index:160;box-shadow:0 12px 30px #0004;opacity:0;pointer-events:none;transition:.3s;max-width:90vw;text-align:center}
 .inst-toast.show{opacity:1}
 </style>
+<style id="v93-lessons-style">
+.lesson-attach{display:grid;gap:10px;margin:10px 0}
+.lesson-attach .les-file{display:flex;align-items:center;gap:8px;background:#F8F2F9;border:1.5px dashed #C9A9CE;border-radius:12px;padding:10px 12px;font:700 13px Tajawal,Tahoma,sans-serif;color:#5A1C5E;cursor:pointer}
+.lesson-attach .les-file input{flex:1;min-width:0}
+.les-audio{background:#FBF6FB;border:1.5px solid #EFE6F2;border-radius:14px;padding:12px;display:grid;gap:10px}
+.les-audio-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.les-audio-row span:first-child{font-weight:800;color:#3A1240}
+#sup-v-rec.rec{background:#B3141C;color:#fff}
+.les-aud-prev audio{width:100%;margin-top:4px}
+.les-imgs{display:flex;gap:6px;flex-wrap:wrap;padding:8px;background:#faf5fb}
+.les-imgs img{width:70px;height:70px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #e3d3e6}
+.video-card .les-aud{width:100%;display:block;margin:0}
+.video-card .les-pdf{border:0;background:#84298A;color:#fff;font:800 13px Tajawal,Tahoma,sans-serif;border-radius:0;padding:11px;cursor:pointer;width:100%}
+.video-card .les-pdf:hover{background:#6d2270}
+.les-empty{height:6px}
+</style>
+<script id="v93-lessons">
+(function(){
+ var MAXPDF=10*1024*1024, MAXAUD=12*1024*1024;
+ function readData(f){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=no;r.readAsDataURL(f)})}
+ function imgData(f){return new Promise(function(ok){var r=new FileReader();r.onerror=function(){ok(null)};r.onload=function(){var im=new Image();im.onload=function(){var w=im.width,h=im.height,M=1280;if(w>M||h>M){var sc=Math.min(M/w,M/h);w=Math.round(w*sc);h=Math.round(h*sc)}var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);try{ok(c.toDataURL('image/jpeg',0.8))}catch(e){ok(r.result)}};im.onerror=function(){ok(r.result)};im.src=r.result};r.readAsDataURL(f)})}
+ function fmt(s){var m=Math.floor(s/60),x=s%60;return m+':'+String(x).padStart(2,'0')}
+ var mediaRec=null,chunks=[],recTimer=null,recorded=null;
+ async function toggleRec(){
+  var btn=document.getElementById('sup-v-rec'),st=document.getElementById('sup-v-rec-status');
+  if(mediaRec&&mediaRec.state==='recording'){mediaRec.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){alert('التسجيل الصوتي غير مدعوم في هذا المتصفح. استخدمي «رفع ملف صوتي».');return}
+  var stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){alert('لم يُسمح باستخدام الميكروفون. فعّلي الإذن من إعدادات المتصفح ثم أعيدي المحاولة.');return}
+  chunks=[];try{mediaRec=new MediaRecorder(stream)}catch(e){alert('تعذّر بدء التسجيل على هذا الجهاز.');stream.getTracks().forEach(function(t){t.stop()});return}
+  mediaRec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+  var secs=0;recTimer=setInterval(function(){secs++;st.textContent='⏺ جارٍ التسجيل… '+fmt(secs)+' — اضغطي للإيقاف';if(secs>=600)mediaRec.stop()},1000);
+  mediaRec.onstop=async function(){clearInterval(recTimer);stream.getTracks().forEach(function(t){t.stop()});btn.textContent='● بدء تسجيل جديد';btn.classList.remove('rec');
+   var blob=new Blob(chunks,{type:(chunks[0]&&chunks[0].type)||'audio/webm'});
+   if(blob.size>MAXAUD){st.textContent='التسجيل كبير جداً (الحد 12 ميجابايت). سجّلي مقطعاً أقصر.';recorded=null;return}
+   recorded=await readData(blob);st.textContent='✓ تم التسجيل ('+fmt(secs)+')';
+   document.getElementById('sup-v-audio-prev').innerHTML='<audio controls src="'+recorded+'"></audio>';
+   var fi=document.getElementById('sup-v-audio');if(fi)fi.value='';};
+  mediaRec.start();btn.textContent='■ إيقاف التسجيل';btn.classList.add('rec');st.textContent='⏺ جارٍ التسجيل…';
+ }
+ async function saveLesson(){
+  var G=function(i){return document.getElementById(i)};
+  var stage=G('sup-v-stage').value,grade=G('sup-v-grade').value,subject=G('sup-v-subject').value.trim(),title=G('sup-v-title').value.trim(),url=G('sup-v-url').value.trim();
+  if(!grade||!subject||!title){alert('أكملي الصف والمادة وعنوان الدرس.');return}
+  if(url&&!/^https?:\/\//i.test(url)){alert('رابط الفيديو يجب أن يبدأ بـ https://');return}
+  var pdfF=G('sup-v-pdf').files[0], imgFs=[].slice.call(G('sup-v-images').files), audF=G('sup-v-audio').files[0];
+  if(!url&&!pdfF&&!imgFs.length&&!audF&&!recorded){alert('أضيفي طريقة واحدة على الأقل: رابط فيديو، أو ملف PDF، أو صور، أو تسجيل صوتي.');return}
+  if(pdfF){if(pdfF.type!=='application/pdf'){alert('ملف الدرس يجب أن يكون بصيغة PDF.');return}if(pdfF.size>MAXPDF){alert('حجم ملف PDF كبير (الحد 10 ميجابايت).');return}}
+  if(imgFs.length>8){alert('أقصى عدد للصور 8 صور.');return}
+  if(audF){if(!/^audio\//.test(audF.type)){alert('الملف الصوتي غير صالح.');return}if(audF.size>MAXAUD){alert('حجم الملف الصوتي كبير (الحد 12 ميجابايت).');return}}
+  var btn=document.querySelector('#sup-videos .action-btn[onclick*="saveLesson"]');if(btn){btn.disabled=true;btn.textContent='… جارٍ الحفظ'}
+  try{
+   var lesson={stage:stage,grade:grade,subject:subject,title:title,id:'L'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),addedAt:Date.now()};
+   if(url)lesson.url=url;
+   if(pdfF){lesson.pdf=await readData(pdfF);lesson.pdfName=pdfF.name}
+   if(imgFs.length){lesson.images=[];for(var i=0;i<imgFs.length;i++){var d=await imgData(imgFs[i]);if(d)lesson.images.push(d)}}
+   if(audF)lesson.audio=await readData(audF);else if(recorded)lesson.audio=recorded;
+   var a=readStore('wataniya_videos');a.push(lesson);
+   if(!writeStore('wataniya_videos',a)){if(btn){btn.disabled=false;btn.textContent='إضافة الدرس'}return}
+   pushNotification('lessons','درس جديد: '+title,subject+' — '+grade);
+   alert('تمت إضافة الدرس وإرسال إشعار للطلاب.');
+   ['sup-v-subject','sup-v-title','sup-v-url','sup-v-pdf','sup-v-images','sup-v-audio'].forEach(function(i){var e=G(i);if(e)e.value=''});
+   G('sup-v-pdf-n').textContent='';G('sup-v-img-n').textContent='';G('sup-v-rec-status').textContent='';G('sup-v-audio-prev').innerHTML='';recorded=null;
+  }catch(e){alert('تعذّر حفظ الدرس. جرّبي ملفات أصغر حجماً.')}
+  if(btn){btn.disabled=false;btn.textContent='إضافة الدرس'}
+ }
+ window.saveLesson=saveLesson;
+ document.addEventListener('change',function(e){
+  if(e.target.id==='sup-v-pdf'){var f=e.target.files[0];document.getElementById('sup-v-pdf-n').textContent=f?('✓ '+f.name):''}
+  else if(e.target.id==='sup-v-images'){var n=e.target.files.length;document.getElementById('sup-v-img-n').textContent=n?('✓ تم اختيار '+n+' صورة'):''}
+  else if(e.target.id==='sup-v-audio'){var af=e.target.files[0],p=document.getElementById('sup-v-audio-prev');if(af){recorded=null;p.innerHTML='<audio controls src="'+URL.createObjectURL(af)+'"></audio>';document.getElementById('sup-v-rec-status').textContent='✓ تم اختيار ملف صوتي'}}
+ });
+ document.addEventListener('click',function(e){if(e.target&&e.target.id==='sup-v-rec'){e.preventDefault();toggleRec()}});
+
+ // ===== عرض الدروس للطالب مع كل الأنواع =====
+ function lref(x){return x.id?('l:'+x.id):('v:'+(x.url||''))}
+ function openBlob(dataURL){try{var parts=dataURL.split(','),bin=atob(parts[1]),mime=(parts[0].match(/:(.*?);/)||[])[1]||'application/octet-stream',u8=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);var url=URL.createObjectURL(new Blob([u8],{type:mime}));window.open(url,'_blank');setTimeout(function(){URL.revokeObjectURL(url)},60000)}catch(e){window.open(dataURL,'_blank')}}
+ window._lessonPdf=function(id){var x=readStore('wataniya_videos').find(function(v){return v.id===id});if(x&&x.pdf)openBlob(x.pdf)};
+ window._lessonImg=function(id,i){var x=readStore('wataniya_videos').find(function(v){return v.id===id});if(x&&x.images&&x.images[i])openBlob(x.images[i])};
+ window.markWatched=function(btn,ref){if(addStars(1,'إكمال درس',decodeURIComponent(ref))){btn.textContent='✓ تم';btn.classList.add('done');btn.disabled=true}};
+ window.showVideosForGrade=function(grade){
+  var box=document.getElementById('video-browser'),a=readStore('wataniya_videos').filter(function(x){return x.grade===grade}),stage=stageKeyFromGrade(grade),subjects=[],s=studentSession(),done=s?(((readStars()[s.key]||{}).events)||[]).map(function(e){return e.ref}):[];
+  a.forEach(function(x){if(subjects.indexOf(x.subject)<0)subjects.push(x.subject)});
+  box.innerHTML='<div class="browser-head"><button type="button" class="action-btn secondary-action" onclick="browseVideos(\''+stage+'\')">→ رجوع للصفوف</button><h3>دروس '+esc(grade)+'</h3></div>'+(subjects.length?subjects.map(function(sub){return '<section class="subject-block"><h4>'+esc(sub)+'</h4><div class="video-grid">'+a.filter(function(x){return x.subject===sub}).map(function(x){
+   var yid=ytId(x.url),ref=lref(x),seen=done.indexOf(ref)>=0,media='';
+   if(x.url)media+=yid?'<iframe src="https://www.youtube-nocookie.com/embed/'+yid+'" title="'+esc(x.title)+'" loading="lazy" allowfullscreen></iframe>':'<a class="video-link" href="'+esc(x.url)+'" target="_blank" rel="noopener">▶ فتح الفيديو</a>';
+   if(x.images&&x.images.length)media+='<div class="les-imgs">'+x.images.map(function(im,i){return '<img src="'+im+'" loading="lazy" onclick="_lessonImg(\''+x.id+'\','+i+')" alt="صورة الدرس">'}).join('')+'</div>';
+   if(x.audio)media+='<audio class="les-aud" controls src="'+x.audio+'"></audio>';
+   if(x.pdf)media+='<button type="button" class="les-pdf" onclick="_lessonPdf(\''+x.id+'\')">📄 فتح ملف الدرس (PDF)</button>';
+   if(!media)media='<div class="les-empty"></div>';
+   return '<article class="video-card">'+media+'<div class="video-body"><b>'+esc(x.title)+'</b>'+(x.addedAt?'<small>أُضيف '+new Date(x.addedAt).toLocaleDateString('ar')+'</small>':'')+'<button type="button" class="watch-btn '+(seen?'done':'')+'" '+(seen?'disabled':'')+' onclick="markWatched(this,\''+encodeURIComponent(ref)+'\')">'+(seen?'✓ تم':'☆ أنهيت الدرس')+'</button></div></article>'
+  }).join('')+'</div></section>'}).join(''):'<p class="muted-note">لا توجد دروس مضافة لهذا الصف بعد.</p>');
+ };
+})();
+</script>
 <script id="pwa-install-kit">
 (function(){
  try{if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){})}catch(_){}
