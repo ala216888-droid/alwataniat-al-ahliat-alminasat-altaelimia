@@ -4995,6 +4995,65 @@ body.sx-open{padding-bottom:110px}
 .v91-counts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1.5px solid #EFE6F2;border-radius:16px;padding:10px 12px;margin:0 0 14px}.v91-counts b{color:#3A1240;margin-inline-end:6px}.v91-counts span{background:#F5EAF6;color:#5A1C5E;border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px}
 </style>
 
+<style id="pwa-install-kit-style">
+#pwa-install-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:95;display:none;align-items:center;gap:9px;background:linear-gradient(135deg,#5A1C5E,#84298A);color:#fff;border:0;border-radius:999px;padding:11px 18px;font:800 14px Tajawal,Tahoma,sans-serif;box-shadow:0 10px 26px #5a1c5e55;cursor:pointer;max-width:92vw}
+#pwa-install-pill.show{display:inline-flex;animation:pwaPop .3s ease}
+#pwa-install-pill .pwa-x{background:#ffffff2e;border:0;color:#fff;width:22px;height:22px;border-radius:50%;font-size:13px;cursor:pointer;flex:none;line-height:1}
+@keyframes pwaPop{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(min-width:900px){#pwa-install-pill{bottom:24px}}
+#pwa-ios{position:fixed;inset:0;z-index:140;display:none;background:#2a0d2c80;backdrop-filter:blur(3px);padding:18px;overflow-y:auto}
+#pwa-ios.show{display:grid;place-items:center}
+#pwa-ios .pwa-sheet{width:min(430px,100%);background:#fff;border-radius:24px;padding:22px;box-shadow:0 30px 70px #2a0d2c66;text-align:right;font-family:Tajawal,Tahoma,sans-serif}
+#pwa-ios h3{margin:0 0 4px;color:#5A1C5E;font-size:19px}#pwa-ios p.sub{margin:0 0 16px;color:#7a6f80;font-size:13px}
+#pwa-ios ol{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+#pwa-ios li{display:flex;gap:12px;align-items:flex-start;background:#F8F2F9;border-radius:14px;padding:12px 14px}
+#pwa-ios li .n{flex:none;width:26px;height:26px;border-radius:50%;background:#84298A;color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
+#pwa-ios li b{color:#3A1240;font-size:14px}#pwa-ios li span{display:block;color:#6b6175;font-size:12.5px;margin-top:2px;line-height:1.6}
+#pwa-ios .pwa-close{margin-top:16px;width:100%;border:0;background:#5A1C5E;color:#fff;border-radius:14px;padding:12px;font:800 15px Tajawal,Tahoma,sans-serif;cursor:pointer}
+.inst-toast{position:fixed;bottom:50%;left:50%;transform:translateX(-50%);background:#1f7a3d;color:#fff;padding:13px 18px;border-radius:14px;font:800 13.5px Tajawal,Tahoma,sans-serif;z-index:160;box-shadow:0 12px 30px #0004;opacity:0;pointer-events:none;transition:.3s;max-width:90vw;text-align:center}
+.inst-toast.show{opacity:1}
+</style>
+<script id="pwa-install-kit">
+(function(){
+ try{if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){})}catch(_){}
+ var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream;
+ var isAndroid=/android/i.test(navigator.userAgent);
+ function standalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
+ var deferred=null,pill=null;
+ function toast(t){var el=document.querySelector('.inst-toast');if(!el){el=document.createElement('div');el.className='inst-toast';document.body.appendChild(el)}el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(function(){el.classList.remove('show')},4000)}
+ function dismissed(){try{var d=+(localStorage.getItem('wataniya_install_hide')||0);return Date.now()<d}catch(_){return false}}
+ function installed(){try{return localStorage.getItem('wataniya_installed')==='1'}catch(_){return false}}
+ function canShow(){if(standalone()||installed()||dismissed())return false;if(deferred)return true;if(isIOS&&!standalone())return true;return false}
+ function ensurePill(){if(pill)return pill;pill=document.createElement('button');pill.id='pwa-install-pill';pill.type='button';
+  pill.innerHTML='<span style="font-size:18px">📲</span><span>ثبّت تطبيق المدرسة</span><span class="pwa-x" aria-label="إخفاء">✕</span>';
+  pill.addEventListener('click',function(e){if(e.target.classList.contains('pwa-x')){e.stopPropagation();try{localStorage.setItem('wataniya_install_hide',String(Date.now()+3*864e5))}catch(_){}; render();return}doInstall()});
+  document.body.appendChild(pill);return pill}
+ function render(){var show=canShow();ensurePill();pill.classList.toggle('show',show)}
+ function doInstall(){
+  if(deferred){deferred.prompt();deferred.userChoice.then(function(c){if(c&&c.outcome==='accepted'){try{localStorage.setItem('wataniya_installed','1')}catch(_){}}deferred=null;render()});return}
+  if(isIOS){openIOS();return}
+  toast('لتثبيت التطبيق: افتح قائمة المتصفح ⋮ ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')
+ }
+ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;render()});
+ window.addEventListener('appinstalled',function(){deferred=null;try{localStorage.setItem('wataniya_installed','1')}catch(_){}render();toast('تم تثبيت التطبيق ✓ افتحه من أيقونته على الشاشة الرئيسية ثم فعّل الإشعارات')});
+ // نافذة تعليمات الآيفون
+ function openIOS(){var m=document.getElementById('pwa-ios');if(!m){m=document.createElement('div');m.id='pwa-ios';
+  m.innerHTML='<div class="pwa-sheet"><h3>تثبيت التطبيق على الآيفون</h3><p class="sub">ثلاث خطوات سهلة لتصلك الإشعارات على جوالك</p><ol>'
+   +'<li><span class="n">1</span><div><b>افتح من متصفح Safari</b><span>لازم يكون الموقع مفتوح في متصفح سفاري (مش من داخل واتساب أو جوجل).</span></div></li>'
+   +'<li><span class="n">2</span><div><b>اضغط زر المشاركة <span style="font-weight:400">⬆️</span></b><span>الزر في أسفل الشاشة (مربع وبداخله سهم للأعلى).</span></div></li>'
+   +'<li><span class="n">3</span><div><b>اختر «إضافة إلى الشاشة الرئيسية»</b><span>انزل بالقائمة واضغط «Add to Home Screen» ثم «إضافة».</span></div></li>'
+   +'<li><span class="n">4</span><div><b>افتح التطبيق من أيقونته الجديدة</b><span>ومن داخله اضغط «تفعيل الإشعارات» لتصلك رسائل المدرسة.</span></div></li>'
+   +'</ol><button type="button" class="pwa-close">تمام، فهمت</button></div>';
+  document.body.appendChild(m);
+  m.addEventListener('click',function(e){if(e.target===m||e.target.classList.contains('pwa-close'))m.classList.remove('show')})}
+  m.classList.add('show')}
+ window.pwaInstall=doInstall;
+ // إظهار نداء تفعيل الإشعارات داخل التطبيق المثبّت (iOS تحديداً) إذا لم تُفعّل بعد
+ function afterLaunch(){if(standalone()&&'Notification' in window&&Notification.permission==='default'){setTimeout(function(){try{if(window.cloudCall||true)toast('📲 فعّل الإشعارات من الصفحة الرئيسية لتصلك رسائل المدرسة')}catch(_){}} ,2500)}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){render();afterLaunch()});else{render();afterLaunch()}
+ setInterval(render,4000);
+})();
+</script>
 <script id="cloud-script">
 /* ===== الربط بالسيرفر (Cloudflare D1) — المرحلة 1 =====
    يعمل فقط عند فتح المنصة من رابطها على الإنترنت. عند فتح الملف من الجهاز تبقى المنصة كما هي. */
