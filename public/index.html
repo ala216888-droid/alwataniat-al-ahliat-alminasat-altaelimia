@@ -5018,12 +5018,14 @@ body.sx-open{padding-bottom:110px}
  try{if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){})}catch(_){}
  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream;
  var isAndroid=/android/i.test(navigator.userAgent);
+ var ua=navigator.userAgent||'';
+ var embedded=/(FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|WhatsApp|Snapchat|Twitter|TikTok|; wv\)|GSA\/)/i.test(ua);
  function standalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
  var deferred=null,pill=null;
  function toast(t){var el=document.querySelector('.inst-toast');if(!el){el=document.createElement('div');el.className='inst-toast';document.body.appendChild(el)}el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(function(){el.classList.remove('show')},4000)}
  function dismissed(){try{var d=+(localStorage.getItem('wataniya_install_hide')||0);return Date.now()<d}catch(_){return false}}
  function installed(){try{return localStorage.getItem('wataniya_installed')==='1'}catch(_){return false}}
- function canShow(){if(standalone()||installed()||dismissed())return false;if(deferred)return true;if(isIOS&&!standalone())return true;return false}
+ function canShow(){if(standalone()||installed()||dismissed())return false;if(deferred)return true;if(embedded)return true;if(isIOS&&!standalone())return true;if(isAndroid)return true;return false}
  function ensurePill(){if(pill)return pill;pill=document.createElement('button');pill.id='pwa-install-pill';pill.type='button';
   pill.innerHTML='<span style="font-size:18px">📲</span><span>ثبّت تطبيق المدرسة</span><span class="pwa-x" aria-label="إخفاء">✕</span>';
   pill.addEventListener('click',function(e){if(e.target.classList.contains('pwa-x')){e.stopPropagation();try{localStorage.setItem('wataniya_install_hide',String(Date.now()+3*864e5))}catch(_){}; render();return}doInstall()});
@@ -5031,8 +5033,9 @@ body.sx-open{padding-bottom:110px}
  function render(){var show=canShow();ensurePill();pill.classList.toggle('show',show)}
  function doInstall(){
   if(deferred){deferred.prompt();deferred.userChoice.then(function(c){if(c&&c.outcome==='accepted'){try{localStorage.setItem('wataniya_installed','1')}catch(_){}}deferred=null;render()});return}
+  if(embedded){openBrowserSheet();return}
   if(isIOS){openIOS();return}
-  toast('لتثبيت التطبيق: افتح قائمة المتصفح ⋮ ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')
+  openAndroidSheet()
  }
  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;render()});
  window.addEventListener('appinstalled',function(){deferred=null;try{localStorage.setItem('wataniya_installed','1')}catch(_){}render();toast('تم تثبيت التطبيق ✓ افتحه من أيقونته على الشاشة الرئيسية ثم فعّل الإشعارات')});
@@ -5047,6 +5050,36 @@ body.sx-open{padding-bottom:110px}
   document.body.appendChild(m);
   m.addEventListener('click',function(e){if(e.target===m||e.target.classList.contains('pwa-close'))m.classList.remove('show')})}
   m.classList.add('show')}
+
+ // نافذة: المتصفح المدمج (واتساب/فيسبوك..) — لازم يفتح في متصفح حقيقي
+ function openBrowserSheet(){
+  var tip = isIOS ? 'اضغط زر المشاركة أو زر «⋯» بالأعلى ثم اختر «فتح في Safari».'
+                  : 'اضغط زر القائمة «⋮» بالأعلى ثم اختر «فتح في المتصفح» أو «فتح في Chrome».';
+  genSheet('افتح الرابط في المتصفح أولاً',
+   'أنت تفتح المنصة داخل تطبيق آخر (مثل واتساب)، وهذا لا يسمح بتثبيت التطبيق أو تفعيل الإشعارات.',
+   [['1','افتح في المتصفح', tip],
+    ['2','ثبّت التطبيق', 'بعد ما يفتح في Chrome أو Safari، اضغط زر «ثبّت تطبيق المدرسة» من جديد.']],
+   'ملاحظة: على أجهزة أندرويد تصلك الإشعارات حتى بدون تثبيت — يكفي تفتح المنصة في Chrome وتضغط «تفعيل الإشعارات».');
+ }
+ // نافذة: أندرويد — خطوات التثبيت اليدوي + أن الإشعارات لا تتطلب تثبيت
+ function openAndroidSheet(){
+  genSheet('تثبيت التطبيق على أندرويد',
+   'لو ما ظهر صندوق التثبيت تلقائياً، ثبّته يدوياً بخطوتين:',
+   [['1','افتح قائمة Chrome «⋮»', 'الزر بأعلى يمين المتصفح (ثلاث نقاط).'],
+    ['2','اختر «تثبيت التطبيق»', 'أو «إضافة إلى الشاشة الرئيسية»، ثم «تثبيت».']],
+   'مهم: الإشعارات على أندرويد تشتغل حتى بدون تثبيت — افتح الصفحة الرئيسية واضغط «تفعيل الإشعارات».');
+ }
+ // مولّد نوافذ التعليمات (يعيد استخدام تصميم نافذة الآيفون)
+ function genSheet(title,sub,steps,note){
+  var m=document.getElementById('pwa-ios');
+  if(!m){m=document.createElement('div');m.id='pwa-ios';document.body.appendChild(m);
+   m.addEventListener('click',function(e){if(e.target===m||e.target.classList.contains('pwa-close'))m.classList.remove('show')})}
+  var li=steps.map(function(x){return '<li><span class="n">'+x[0]+'</span><div><b>'+x[1]+'</b><span>'+x[2]+'</span></div></li>'}).join('');
+  m.innerHTML='<div class="pwa-sheet"><h3>'+title+'</h3><p class="sub">'+sub+'</p><ol>'+li+'</ol>'
+   +(note?'<p style="margin:14px 0 0;background:#FFF4E5;color:#8a4b00;border-radius:12px;padding:11px 13px;font-size:12.5px;font-weight:700;line-height:1.7">'+note+'</p>':'')
+   +'<button type="button" class="pwa-close">تمام، فهمت</button></div>';
+  m.classList.add('show');
+ }
  window.pwaInstall=doInstall;
  // إظهار نداء تفعيل الإشعارات داخل التطبيق المثبّت (iOS تحديداً) إذا لم تُفعّل بعد
  function afterLaunch(){if(standalone()&&'Notification' in window&&Notification.permission==='default'){setTimeout(function(){try{if(window.cloudCall||true)toast('📲 فعّل الإشعارات من الصفحة الرئيسية لتصلك رسائل المدرسة')}catch(_){}} ,2500)}}
