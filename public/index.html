@@ -3467,14 +3467,26 @@ table.gs{width:100%;border-collapse:collapse;min-width:0!important;font-size:14p
  function myMsgs(){const r=role();let me=null;
   if(r==='parent'){const p=par(),g=childGrade(p.id);return msgs().filter(m=>(m.to==='parents'||m.to==='all')&&(m.sid?normId(m.sid)===normId(p.id):(!m.grade||m.grade===g)))}
   if(r==='student'){const s=stu(),g=s.grade||childGrade(s.id);return msgs().filter(m=>(m.to==='students'||m.to==='all')&&(m.sid?normId(m.sid)===normId(s.id):(!m.grade||m.grade===g)))}
-  if(r==='teacher'){const s=ses(),gs=split(s.grades);return msgs().filter(m=>(m.to==='teachers'||m.to==='all')&&(m.teacher?normalizeContact(m.teacher)===normalizeContact(s.contact):(!m.grade||gs.includes(m.grade))))}
+  if(r==='teacher'){const s=ses(),gs=split(s.grades),meC=normalizeContact(s.contact||'');return msgs().filter(m=>m.from!==(s.name||'')&&(m.to==='teachers'||m.to==='all')&&(m.teacher?normalizeContact(m.teacher)===meC:(!m.grade||gs.includes(m.grade))))}
   return []}
  const readKey=()=>{const r=role();return 'wataniya_msg_read_'+r+'_'+(r==='parent'?normId(par().id):r==='student'?normId(stu().id):normalizeContact(ses().contact||''))};
  window.inboxUnread=()=>{const rd=J(readKey(),[]);return myMsgs().filter(m=>!rd.includes(m.id)).length};
  const KIND={absence:'تنبيه غياب',case:'الخدمة الاجتماعية',homework:'واجب',msg:'رسالة'};
- function renderInbox(){const box=$('ib-body');if(!box)return;const l=myMsgs().sort((a,b)=>String(b.at).localeCompare(a.at)),rd=J(readKey(),[]);
-  box.innerHTML=l.length?`<div class="ib-list">${l.map(m=>`<article class="ib-item ${rd.includes(m.id)?'':'new'} k-${m.kind||'msg'}"><div class="ib-top"><span class="ib-k">${KIND[m.kind]||'رسالة'}</span><small>${fmtT(m.at)}</small></div><h4>${esc(m.title)}</h4><p>${esc(m.body)}</p><small class="ib-from">من: ${esc(m.from)} — ${esc(m.fromRole||'')}</small></article>`).join('')}</div>`:'<p class="muted-note">لا توجد رسائل حالياً.</p>';
-  W(readKey(),[...new Set([...rd,...l.map(m=>m.id)])])}
+ function renderInbox(){const box=$('ib-body');if(!box)return;const r=role();const l=myMsgs().sort((a,b)=>String(b.at).localeCompare(a.at)),rd=J(readKey(),[]);
+  let comp='';
+  if(r==='teacher')comp=`<div class="panel"><h3>\u2709 إرسال رسالة</h3><p class="muted-note">ترسل لزميل معلم أو للإدارة. رسائل الطلاب تُرسل عبر الإدارة.</p><div class="form-grid"><label class="ms-l">إلى<select id="tm-to"><option value="teachers">معلم</option><option value="admins">الإدارة</option></select></label><label class="ms-l" id="tm-one-l">معلم محدد (اختياري)<select id="tm-one"></select></label><input id="tm-title" placeholder="عنوان الرسالة"><textarea id="tm-body" rows="3" placeholder="نص الرسالة"></textarea></div><button type="button" class="action-btn" id="tm-send" style="margin-top:10px">إرسال</button></div>`;
+  const listHTML=l.length?`<div class="ib-list">${l.map(m=>`<article class="ib-item ${rd.includes(m.id)?'':'new'} k-${m.kind||'msg'}"><div class="ib-top"><span class="ib-k">${KIND[m.kind]||'رسالة'}</span><small>${fmtT(m.at)}</small></div><h4>${esc(m.title)}</h4><p>${esc(m.body)}</p><small class="ib-from">من: ${esc(m.from)} — ${esc(m.fromRole||'')}</small></article>`).join('')}</div>`:'<p class="muted-note">لا توجد رسائل حالياً.</p>';
+  box.innerHTML=comp+(r==='teacher'?`<div class="panel"><h3>\ud83d\udce5 الرسائل الواردة</h3>${listHTML}</div>`:listHTML);
+  W(readKey(),[...new Set([...rd,...l.map(m=>m.id)])]);
+  if(r==='teacher'){const T=_rs('wataniya_teachers_v1'),staff=_rs('wataniya_staff_v1'),meC=normalizeContact(ses().contact||'');
+   const fill=()=>{const to=$('tm-to').value,sel=$('tm-one');$('tm-one-l').firstChild.textContent=to==='admins'?'إداري محدد (اختياري)':'معلم محدد (اختياري)';
+     if(to==='admins')sel.innerHTML='<option value="">كل الإدارة</option>'+staff.map(u=>`<option value="${esc(u.contact)}">${esc(u.name||u.contact)} — ${esc(SR[(u.roles&&u.roles[0])||u.role]?.n||'إداري')}</option>`).join('');
+     else sel.innerHTML='<option value="">جميع المعلمين</option>'+T.filter(t=>normalizeContact(t.phone||t.email)!==meC).map(t=>`<option value="${esc(t.phone||t.email)}">${esc(t.name)}</option>`).join('');};
+   $('tm-to').onchange=fill;fill();
+   $('tm-send').onclick=()=>{const to=$('tm-to').value,one=$('tm-one').value,ti=$('tm-title').value.trim(),bd=$('tm-body').value.trim();if(!ti||!bd){alert('اكتب عنوان الرسالة ونصها.');return}
+     const ok=to==='admins'?sendMsg({to:'admins',adminTo:one,title:ti,body:bd,kind:'msg',fromRole:'معلم'}):sendMsg({to:'teachers',teacher:one,grade:'',title:ti,body:bd,kind:'msg',fromRole:'معلم'});
+     if(ok){alert('تم إرسال الرسالة.');renderInbox()}};
+  }}
  function renderMessages(){const box=$('ms-body');if(!box)return;const sc=scope(),gs=sc||allGrades,s=ses();const T=_rs('wataniya_teachers_v1');
   const mine=msgs().filter(m=>m.from===(s.name||'إدارة المدرسة')).sort((a,b)=>String(b.at).localeCompare(a.at)).slice(0,20);
   const meC=normalizeContact(s.contact||'');
