@@ -561,7 +561,7 @@ footer .dk-credit{display:flex;width:max-content;max-width:100%}
 <button class="nav" data-view="resources"><span class="ico">▥</span>المصادر والمراجع</button>
 <button class="nav" data-view="activities"><span class="ico">✦</span>الأنشطة الذهنية والألغاز</button>
 <button class="nav" data-view="calendar"><span class="ico">◷</span>التقويم الدراسي</button>
-<button class="nav" data-view="notifications"><span class="ico">♧</span>الإشعارات والتواصل</button>
+<button class="nav" data-view="notifications"><span class="ico">♧</span>الإشعارات</button>
 <button class="nav" data-view="media"><span class="ico">▣</span>المركز الإعلامي</button>
 <button class="nav" data-view="support"><span class="ico">⚙</span>إعدادات المنصة</button>
 </aside>
@@ -603,7 +603,7 @@ footer .dk-credit{display:flex;width:max-content;max-width:100%}
 <button class="action-btn" type="button" onclick="saveAboutContent()" style="margin-top:12px">حفظ العنوان وأرقام التواصل</button>
 </section>
 <section class="view" id="notifications">
-<div class="page-head"><h1>مركز الإشعارات والتواصل</h1><span class="eyebrow">ابقَ على اطلاع بمستجدات المدرسة</span></div>
+<div class="page-head"><h1>مركز الإشعارات</h1><span class="eyebrow">ابقَ على اطلاع بمستجدات المدرسة</span></div>
 <div class="notifications-hero"><div><span class="media-kicker">تواصل ومتابعة</span><h2>كل جديد في مكان واحد</h2><p>تنبيهات الدروس والواجبات والاختبارات والنتائج وإعلانات المدرسة.</p></div><div class="notification-hero-icon">♧</div></div>
 <div class="notification-toolbar"><div class="notification-tabs" role="group" aria-label="تصفية الإشعارات"><button class="active" data-notification-filter="all">الكل</button><button data-notification-filter="lessons">الدروس</button><button data-notification-filter="assignments">الواجبات</button><button data-notification-filter="exams">الاختبارات</button><button data-notification-filter="results">النتائج</button><button data-notification-filter="attendance">الحضور</button><button data-notification-filter="announcements">إعلانات المدرسة</button></div><button class="action-btn secondary-action" type="button" onclick="markAllNotificationsRead()">تحديد الكل كمقروء</button></div>
 <div class="notification-search-row"><input id="notification-search" type="search" placeholder="ابحث في الإشعارات..." oninput="renderNotifications()"><span id="notification-summary" class="notification-summary"></span></div>
@@ -845,7 +845,7 @@ footer .dk-credit{display:flex;width:max-content;max-width:100%}
 <div id="ib-body"></div>
 </section>
 <section class="view" id="messages">
-<div class="page-head"><h1>التواصل والإشعارات</h1><span class="eyebrow">إرسال رسائل لأولياء الأمور والطلاب والمعلمين</span></div>
+<div class="page-head"><h1>التواصل</h1><span class="eyebrow">إرسال رسائل لأولياء الأمور والطلاب والمعلمين</span></div>
 <div id="ms-body"></div>
 </section>
 <section class="view" id="social-cases">
@@ -1965,7 +1965,7 @@ body.has-role:not(.role-admin) #home>.hs-contact,body.has-role:not(.role-admin) 
    +T('media','الأخبار والإعلانات','المركز الإعلامي','panel:sup-media',...C.r)
    +T('weekly','الجداول الأسبوعية','حصص كل صف','panel:sup-schedule',...C.y)
    +T('calendar','التقويم الدراسي','صورة التقويم','panel:sup-calendar',...C.t)
-   +T('weekly','متابعة الحصص','حضور المعلمين لكل حصة','class-monitor',...C.p)+T('usercheck','اعتماد الحضور','مراجعة تحضير المعلمين ورفعه','att-review',...C.g,(window.attPendingCount?attPendingCount():0))+T('student','الخدمة الاجتماعية','مشاكل الطلاب وسجلاتهم','social-cases',...C.r)+T('notifications','التواصل والإشعارات','أولياء الأمور والطلاب والمعلمون','messages',...C.b)+T('student','ملفات الطلاب','الحضور والدرجات والتفاعل','student-profiles',...C.o)+T('usercheck','التحكم بالوصول','فتح وحجب الخدمات لكل طالب','access-control',...C.r)+T('admin','المستخدمون والصلاحيات','حسابات الإدارة وصلاحياتها','staff-roles',...C.b)+T('student','سجل الطلاب','إضافة الطلاب وبياناتهم','students-admin',...C.g)
+   +T('weekly','متابعة الحصص','حضور المعلمين لكل حصة','class-monitor',...C.p)+T('usercheck','اعتماد الحضور','مراجعة تحضير المعلمين ورفعه','att-review',...C.g,(window.attPendingCount?attPendingCount():0))+T('student','الخدمة الاجتماعية','مشاكل الطلاب وسجلاتهم','social-cases',...C.r)+T('notifications','التواصل','أولياء الأمور والطلاب والمعلمون','messages',...C.b)+T('student','ملفات الطلاب','الحضور والدرجات والتفاعل','student-profiles',...C.o)+T('usercheck','التحكم بالوصول','فتح وحجب الخدمات لكل طالب','access-control',...C.r)+T('admin','المستخدمون والصلاحيات','حسابات الإدارة وصلاحياتها','staff-roles',...C.b)+T('student','سجل الطلاب','إضافة الطلاب وبياناتهم','students-admin',...C.g)
    +T('recordings','المحتوى التعليمي','فيديوهات وكتب','panel:sup-videos',...C.v)
    +T('media','الشريط الإخباري','الخبر العاجل المتحرك','panel:sup-ticker',...C.o)+T('about','من نحن','نصوص الصفحة التعريفية','about',...C.p)+`</div>`;
   }
@@ -1981,7 +1981,7 @@ body.has-role:not(.role-admin) #home>.hs-contact,body.has-role:not(.role-admin) 
  function buildBar(r){const bar=document.querySelector('.bottom-bar');if(!bar)return;bar.innerHTML='';BB[r].forEach(([v,t,k])=>{const b=document.createElement('button');b.type='button';b.dataset.bb=v;b.innerHTML=`<i>${k?ic(k):menuSvg}</i>${t}`+(v==='notifications'?'<span class="bb-badge"></span>':'');b.onclick=()=>{if(v==='__menu')openDrawer();else{closeDrawer();show(v)}};bar.appendChild(b)});try{updateNotificationBadge()}catch(e){}const cur=document.querySelector('.view.active')?.id;bar.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.bb===cur))}
  function applyRole(){
   const r=role();document.body.classList.remove('has-role','role-student','role-teacher','role-parent','role-admin','role-guest');document.body.classList.add('role-'+r);if(r!=='guest')document.body.classList.add('has-role');
-  try{const ENS={messages:'التواصل والإشعارات',attendance:'تسجيل الحضور',homework:'الواجبات',recordings:'الفيديوهات التعليمية','class-monitor':'متابعة الحصص','att-review':'اعتماد الحضور','social-cases':'الخدمة الاجتماعية','student-profiles':'ملفات الطلاب','access-control':'التحكم بالوصول','students-admin':'سجل الطلاب','staff-roles':'المستخدمون والصلاحيات',live:'الفصل الافتراضي','wa-out':'رسائل واتساب'};const hn=document.querySelector('.sidebar .nav[data-view="home"]');if(hn)Object.keys(ENS).forEach(v=>{if(allowed(v)&&!document.querySelector('.sidebar .nav[data-view="'+v+'"]')){const b=document.createElement('button');b.className='nav';b.dataset.view=v;b.innerHTML='<span class="ico">'+(typeof icon==='function'?icon(v):'')+'</span>'+ENS[v];b.addEventListener('click',()=>{show(v);try{closeDrawer()}catch(e){}});hn.after(b)}})}catch(e){}
+  try{const ENS={messages:'التواصل',attendance:'تسجيل الحضور',homework:'الواجبات',recordings:'الفيديوهات التعليمية','class-monitor':'متابعة الحصص','att-review':'اعتماد الحضور','social-cases':'الخدمة الاجتماعية','student-profiles':'ملفات الطلاب','access-control':'التحكم بالوصول','students-admin':'سجل الطلاب','staff-roles':'المستخدمون والصلاحيات',live:'الفصل الافتراضي','wa-out':'رسائل واتساب'};const hn=document.querySelector('.sidebar .nav[data-view="home"]');if(hn)Object.keys(ENS).forEach(v=>{if(allowed(v)&&!document.querySelector('.sidebar .nav[data-view="'+v+'"]')){const b=document.createElement('button');b.className='nav';b.dataset.view=v;b.innerHTML='<span class="ico">'+(typeof icon==='function'?icon(v):'')+'</span>'+ENS[v];b.addEventListener('click',()=>{show(v);try{closeDrawer()}catch(e){}});hn.after(b)}})}catch(e){}
   document.querySelectorAll('.sidebar .nav').forEach(n=>n.style.display=allowed(n.dataset.view)?'':'none');
   const sup=document.querySelector('.sidebar .nav[data-view="support"]');if(sup){const lbl=r==='teacher'?'إضافة المحتوى والرصد':'إعدادات المنصة';const ico=sup.querySelector('.ico');sup.textContent='';if(ico)sup.appendChild(ico);sup.append(lbl)}
   let firstTab=null;document.querySelectorAll('.settings-tabs button').forEach(b=>{const m=(b.getAttribute('onclick')||'').match(/'(sup-[\w-]+)'/);const ok=r!=='teacher'||(m&&TEACHER_TABS.includes(m[1]));b.style.display=ok?'':'none';if(ok&&!firstTab)firstTab=[m&&m[1],b]});
@@ -3578,7 +3578,7 @@ table.gs{width:100%;border-collapse:collapse;min-width:0!important;font-size:14p
  /* ===================== الربط بالصفحات ===================== */
  const _p=window.paintPage;window.paintPage=function(id){_p(id);try{if(id==='attendance')setTimeout(lockUI,50);if(id==='att-review')renderReview();if(id==='homework'){hwOpen=null;renderHW()}if(id==='inbox')renderInbox();if(id==='messages')renderMessages();if(id==='social-cases')renderCases();if(id==='staff-roles')setTimeout(scopeCard,20);if(id==='student-profiles')setTimeout(activityPanel,30);if(PN[id])act(u=>u.views.push({t:'صفحة '+PN[id],p:PN[id],at:new Date().toISOString()}))}catch(e){console.error(e)}};
  function addNav(view,label,ic,after){const r=document.querySelector('.sidebar .nav[data-view="'+after+'"]');if(!r||document.querySelector('.sidebar .nav[data-view="'+view+'"]'))return;const b=document.createElement('button');b.className='nav';b.dataset.view=view;b.innerHTML='<span class="ico">'+icon(ic)+'</span>'+label;b.addEventListener('click',()=>{show(view);try{closeDrawer()}catch(e){}});r.after(b)}
- function init(){addNav('att-review','اعتماد الحضور','usercheck','class-monitor');addNav('social-cases','الخدمة الاجتماعية','student','att-review');addNav('messages','التواصل والإشعارات','notifications','social-cases');addNav('homework','الواجبات','pencil','grading');addNav('homework','واجباتي','pencil','my-exams');addNav('homework','الواجبات','pencil','parents');addNav('inbox','رسائل المدرسة','notifications','notifications');
+ function init(){addNav('att-review','اعتماد الحضور','usercheck','class-monitor');addNav('social-cases','الخدمة الاجتماعية','student','att-review');addNav('messages','التواصل','notifications','social-cases');addNav('homework','الواجبات','pencil','grading');addNav('homework','واجباتي','pencil','my-exams');addNav('homework','الواجبات','pencil','parents');addNav('inbox','رسائل المدرسة','notifications','notifications');
   const t=$('sr-table');if(t)new MutationObserver(()=>setTimeout(scopeCard,0)).observe(t,{childList:true});
   /* تسمية الواجبات حسب الدور */
   try{applyRole()}catch(e){}relabel()}
