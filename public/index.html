@@ -5152,10 +5152,15 @@ body.sx-open{padding-bottom:110px}
  window.saveLesson=saveLesson;
  // ===== حذف الدرس: قائمة دروسي مع زر حذف =====
  window.renderMyLessons=function(){var box=document.getElementById('sup-v-list');if(!box)return;var a=readStore('wataniya_videos');
-  if(!a.length){box.innerHTML='<p class="muted-note" style="margin-top:12px">لا توجد دروس مضافة بعد.</p>';return}
-  var rows=a.map(function(x,idx){var key=x.id?('id:'+x.id):('ix:'+idx);var kind=x.url?'🔗 فيديو':(x.pdf?'📄 PDF':(x.images&&x.images.length?'🖼️ صور':(x.audio?'🎙️ صوت':'درس')));
+  // فلترة: المعلمة ترى دروس صفوفها ومادتها فقط؛ الإدارة ترى الكل
+  var se=(typeof readJsonLocal==='function')?readJsonLocal(examSessionKey,{}):{};var nrm=function(v){return String(v||'').replace(/\s+/g,' ').trim()};
+  var items=a.map(function(x,idx){return {x:x,idx:idx}});
+  if(se&&se.role==='teacher'){var gs=String(se.grades||'').split(/[,،]/).map(function(z){return nrm(z)}).filter(Boolean);var subj=nrm(se.subject);
+    items=items.filter(function(o){var okG=!gs.length||gs.indexOf(nrm(o.x.grade))>=0;var okS=!subj||!o.x.subject||nrm(o.x.subject)===subj;return okG&&okS})}
+  if(!items.length){box.innerHTML='<p class="muted-note" style="margin-top:12px">لا توجد دروس مضافة بعد.</p>';return}
+  var rows=items.map(function(o){var x=o.x,idx=o.idx;var key=x.id?('id:'+x.id):('ix:'+idx);var kind=x.url?'🔗 فيديو':(x.pdf?'📄 PDF':(x.images&&x.images.length?'🖼️ صور':(x.audio?'🎙️ صوت':'درس')));
     return '<div class="svl-row"><div class="svl-info"><b>'+esc(x.title||'بدون عنوان')+'</b><small>'+esc(x.grade||'')+' · '+esc(x.subject||'')+' · '+kind+'</small></div><button type="button" class="svl-del" data-lk="'+esc(key)+'">🗑 حذف</button></div>'}).join('');
-  box.innerHTML='<h4 class="svl-head">الدروس المضافة ('+a.length+')</h4>'+rows;
+  box.innerHTML='<h4 class="svl-head">الدروس المضافة ('+items.length+')</h4>'+rows;
   box.querySelectorAll('.svl-del').forEach(function(btn){btn.onclick=function(){window.deleteLesson(btn.getAttribute('data-lk'))}});
  };
  window.deleteLesson=function(key){var a=readStore('wataniya_videos'),i=-1;
